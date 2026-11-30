@@ -25,7 +25,7 @@ from draw import scythe_points  # noqa: E402
 
 FPS = 60
 FONT_DIR = "/usr/share/fonts/opentype/inter/"
-FIGHTS = {"cliff": "choreo_cliff", "ambush": "choreo_ambush", "spear": "choreo_spear", "patience": "choreo", "power": "choreo_power", "fire": "choreo_fire", "time": "choreo_time", "knight": "choreo_knight", "knightwin": "choreo_knight_win", "scythe": "choreo_scythe", "chain": "choreo_chain", "chain2": "choreo_chain2"}
+FIGHTS = {"arena": "choreo_arena", "arenalook": "choreo_arena_look", "cliff": "choreo_cliff", "ambush": "choreo_ambush", "spear": "choreo_spear", "patience": "choreo", "power": "choreo_power", "fire": "choreo_fire", "time": "choreo_time", "knight": "choreo_knight", "knightwin": "choreo_knight_win", "scythe": "choreo_scythe", "chain": "choreo_chain", "chain2": "choreo_chain2"}
 
 
 def typeface(weight="ExtraBold"):
@@ -220,6 +220,12 @@ class Fight:
                 elif kw.get("at_loose") is not None:
                     ls = self.loose[kw["at_loose"]]
                     kw["contact"] = ls.D if ls.kind == "throw" else ls.points(t)["mid"]
+        self.net = None
+        if any(k == "net" for _, k, _ in self.ev):
+            import net
+            who = [i for i, _, st in self.fighters if st.get("kit") == "retiarius"][0]
+            self.net = net.NetSim(self, who, self.ev, self.end)
+        self.cloaks = [(t, kw) for t, k, kw in self.ev if k == "cloak"]
         if self.fluid:
             import feet
             for i, tr, st in self.fighters:
@@ -236,10 +242,14 @@ class Fight:
             if st.get("twin"):
                 p["sw2"] += dsw
             x += dx
+        alt = p.get("alt", 0) > 0.5
         J = solve(p, x, tr.facing_smooth(t) if self.drawn else tr.facing(t),
                   size=st.get("size", 1.0),
-                  blade=st.get("blade", 72), grip_off=st.get("grip_off", 9.0),
-                  butt=st.get("butt", 8.0), drawn=self.drawn)
+                  blade=st.get("alt_blade", 50) if alt else st.get("blade", 72),
+                  grip_off=st.get("alt_grip", 9.0) if alt else st.get("grip_off", 9.0),
+                  butt=8.0 if alt else st.get("butt", 8.0), drawn=self.drawn)
+        if st.get("shield") == "aspis":
+            J["aspis"] = True
         if st.get("sword") == "scythe":
             scythe_points(J, st)
         elif st.get("sword") == "sickle":
@@ -791,6 +801,9 @@ class Renderer:
             return self.background_night(c, cx, z, dark)
         if self.f.theme == "meadow":
             return self.background_meadow(c, cx, z, dark)
+        if self.f.theme == "arena":
+            import ancient
+            return ancient.background_arena(self, c, cx, z, dark)
         W, H, gy = self.W, self.H, self.gy
         sky = skia.Paint()
         sky.setShader(skia.GradientShader.MakeLinear(
@@ -838,10 +851,18 @@ class Renderer:
             fc = J["facing"]
             flut = math.sin(t * 15 + k * 0.9) * k * 1.4
             base = (hx - fc * (R_HEAD - 2) * S, hy + 3)
+            if f.tracks[who][1].get("locks"):
+                base = (hx - fc * (R_HEAD - 3) * S, hy - 6 * S)
+                pts_a.append((base[0] - fc * k * 2.6, base[1] - k * 3.6 + flut * 0.25))
+                pts_b.append((base[0] - fc * k * 3.4, base[1] - k * 2.6 - flut * 0.2))
+                continue
             pts_a.append((base[0] - fc * k * 7, base[1] - k * 1.2 + flut))
             pts_b.append((base[0] - fc * k * 6, base[1] - k * 3.2 - flut * 0.8))
         J = f.joints(who, t)
         hx, hy = J["head"]
+        if f.tracks[who][1].get("locks"):
+            pts_a[0] = pts_b[0] = (hx - J["facing"] * (R_HEAD - 3) * S, hy - 6 * S)
+            return pts_a, pts_b
         pts_a[0] = pts_b[0] = (hx - J["facing"] * (R_HEAD - 2) * S, hy + 3)
         if f.springy:
             pts_a, pts_b = clamp_chain(pts_a, 8 * S), clamp_chain(pts_b, 7 * S)
@@ -1582,7 +1603,7 @@ class Renderer:
             c.drawOval(skia.Rect(J["hip"][0] - 34 * S, -5, J["hip"][0] + 34 * S, 5),
                        fill(col("#3a2e22", sa)))
         self.ghosts(c, who, t, style, flat or style.get("ghost", "#888888"))
-        tails = self.tails(who, t) if style.get("band") else None
+        tails = self.tails(who, t) if (style.get("band") or style.get("locks")) else None
         draw_fighter(c, J, style, flat=flat, tails=tails)
         if not flat:
             self.draw_wounds(c, who, J, vt, flat)
@@ -1701,12 +1722,17 @@ class Renderer:
             self.ghosts(c, who, t, style, flat or style.get("ghost", "#888888"))
             self.smear(c, who, i, t, style, flat)
             J = f.joints(who, t)
-            tails = self.tails(who, t) if style.get("band") else None
+            tails = self.tails(who, t) if (style.get("band") or style.get("locks")) else None
             self.tassel(c, who, t, flat)
+            if style.get("cloak"):
+                import ancient
+                ancient.cloak_layer(self, c, who, t, J, flat)
             draw_fighter(c, J, style, flat=flat, tails=tails)
             elements.decorate(self, c, who, J, style, t, flat)
             if f.chain is not None and who == f.chain_who:
                 f.chain.draw(c, t, flat)
+            if f.net is not None and who == f.net.who:
+                f.net.draw(c, t, flat)
             if not flat:
                 self.draw_wounds(c, who, J, vt, flat)
             if J["p"]["sheath"] < 0.5 and not style.get("unarmed"):

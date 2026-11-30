@@ -198,9 +198,18 @@ def draw_fighter(c, J, style, alpha=1.0, flat=None, tails=None):
     pb = stroke(col(back, alpha), W)
     pf = stroke(col(body, alpha), W)
     headless = p.get("headless", 0) > 0.5
-    if tails and style.get("band") and not headless:
-        polyline(c, tails[0], stroke(col(flat or style["band"], alpha), 3.6 * S))
-        polyline(c, tails[1], stroke(col(flat or style["band"], alpha), 2.8 * S))
+    kit = style.get("kit")
+    if kit:
+        import ancient
+    tc_ = style.get("locks") or style.get("band")
+    if tails and tc_ and not headless:
+        polyline(c, tails[0], stroke(col(flat or tc_, alpha), 3.6 * S))
+        polyline(c, tails[1], stroke(col(flat or tc_, alpha), 2.8 * S))
+        if style.get("locks"):
+            polyline(c, [(q[0], q[1] - 3 * S) for q in tails[0]], stroke(col(flat or tc_, alpha), 3.0 * S))
+    if kit and not flat:
+        ancient.outline_limbs(c, J, ("sho", "elb", "hab"), style, W, alpha)
+        ancient.outline_limbs(c, J, ("hip", "knb", "ftb"), style, W, alpha)
     plate = style.get("plate") and not flat
     if plate:
         ol = stroke(col("#1d2430", alpha), W + 4.5 * S)
@@ -208,6 +217,10 @@ def draw_fighter(c, J, style, alpha=1.0, flat=None, tails=None):
         polyline(c, [J["hip"], J["knb"], J["ftb"]], ol)
     limb(c, J, ("sho", "elb", "hab"), pb)
     limb(c, J, ("hip", "knb", "ftb"), pb)
+    if kit:
+        ancient.leg_gear(c, J, "b", style, alpha, flat)
+        if kit == "hoplite":
+            ancient.scabbard_xiphos(c, J, style, alpha, flat)
     if style.get("twin") and p.get("nosw2", 0) < 0.5 and "tipb" in J:
         from chain import sword_view
         draw_sword(c, sword_view(J, True), flat or style["steel"], flat or "#222222", alpha, 0,
@@ -226,8 +239,14 @@ def draw_fighter(c, J, style, alpha=1.0, flat=None, tails=None):
         tw = W * style.get("torso", 1.0)
         if J.get("drawn"):   # volume: a stretched torso gets thinner, a squashed one thicker
             tw /= math.sqrt(max(0.6, 1 + J.get("sq", 0.0)))
+        if kit and not flat:
+            ancient.outline_limbs(c, J, ("hip", "neck"), style, tw, alpha)
+            ancient.outline_limbs(c, J, ("hip", "knf", "ftf"), style, W, alpha)
         limb(c, J, ("hip", "neck"), stroke(col(body, alpha), tw))
         limb(c, J, ("hip", "knf", "ftf"), pf)
+        if kit:
+            ancient.leg_gear(c, J, "f", style, alpha, flat)
+            ancient.torso_gear(c, J, style, alpha, flat)
     hx, hy = J["head"]
     R = R_HEAD * S * style.get("head", 1.0)
     if headless:
@@ -246,7 +265,11 @@ def draw_fighter(c, J, style, alpha=1.0, flat=None, tails=None):
             c.drawOval(skia.Rect(-a_, -b_, a_, b_), fill(col(body, alpha)))
             c.restore()
         else:
+            if kit and not flat:
+                c.drawCircle(hx, hy, R + 1.6 * S, fill(col(style.get("outline", "#20140c"), alpha)))
             c.drawCircle(hx, hy, R, fill(col(body, alpha)))
+        if kit:
+            ancient.head_gear(c, J, style, alpha, flat)
     a = p["H"] + rot
     ux, uy = d(a)
     ux *= J["facing"]
@@ -293,7 +316,10 @@ def draw_fighter(c, J, style, alpha=1.0, flat=None, tails=None):
         draw_topknot(c, hx, hy, ux, uy, rx, ry, R, S, style["body"], style.get("band"), alpha, flat)
     if style.get("helm"):
         draw_helm(c, hx, hy, ux, uy, rx, ry, R, S, style, alpha, flat)
-    if style.get("shield") and p.get("noshield", 0) < 0.5:
+    if style.get("shield") == "aspis":
+        if p.get("noshield", 0) < 0.5:
+            ancient.draw_aspis(c, J, style, alpha, flat)
+    elif style.get("shield") and p.get("noshield", 0) < 0.5:
         ctr, up, ac = shield_frame(J)
         draw_shield(c, ctr, up, ac, S, style, alpha, flat)
     if style.get("eye"):
@@ -311,6 +337,8 @@ def draw_fighter(c, J, style, alpha=1.0, flat=None, tails=None):
     elif style.get("sword") == "scythe":
         if p.get("broken", 0) < 0.5:
             draw_scythe(c, J, style, alpha, flat)
+    elif style.get("sword") == "spear" and style.get("spear_kind"):
+        ancient.draw_polearm(c, J, style, alpha, flat)
     elif style.get("sword") == "spear":
         draw_spear(c, J, style, alpha, flat, p.get("broken", 0))
     elif style.get("sword") == "axe":
@@ -320,7 +348,11 @@ def draw_fighter(c, J, style, alpha=1.0, flat=None, tails=None):
                    p.get("broken", 0), style.get("sword", "katana"))
     if plate:
         polyline(c, [J["sho"], J["elf"], J["haf"]], stroke(col("#1d2430", alpha), W + 4.5 * S))
+    if kit and not flat:
+        ancient.outline_limbs(c, J, ("sho", "elf", "haf"), style, W, alpha)
     limb(c, J, ("sho", "elf", "haf"), pf)
+    if kit:
+        ancient.arm_gear(c, J, style, alpha, flat)
     if plate:
         plate_joints(c, J, ("elf", "haf"), body, S, alpha)
         pauldron(c, J, body, S, alpha)
@@ -331,6 +363,10 @@ def shield_frame(J):
     """Center of the shield on the back forearm, its long axis (narrow end
     down) and its across axis, in world coords."""
     S = J["size"]
+    if J.get("aspis"):
+        import ancient
+        ctr, _ = ancient.aspis_frame(J)
+        return ctr, (0.0, 1.0), (1.0, 0.0)
     elb, hab = J["elb"], J["hab"]
     fx_, fy_ = hab[0] - elb[0], hab[1] - elb[1]
     L = max(1e-6, math.hypot(fx_, fy_))
