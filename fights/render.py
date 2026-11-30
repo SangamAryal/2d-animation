@@ -943,7 +943,8 @@ class Renderer:
                 tip, base = J["blade_end"], J["tip"]
             else:
                 g, tip = J["guard"], J["tip"]
-                base = (g[0] + (tip[0] - g[0]) * 0.3, g[1] + (tip[1] - g[1]) * 0.3)
+                q = st.get("trail_from", 0.3)
+                base = (g[0] + (tip[0] - g[0]) * q, g[1] + (tip[1] - g[1]) * q)
             if prev is not None:
                 pt, pb = prev
                 if math.hypot(tip[0] - pt[0], tip[1] - pt[1]) > 3.0:
@@ -953,7 +954,7 @@ class Renderer:
                     path.lineTo(*base)
                     path.lineTo(*pb)
                     path.close()
-                    c.drawPath(path, fill(col(color, 0.75 * (1 - k / N) ** 1.3)))
+                    c.drawPath(path, fill(col(color, st.get("trail_a", 0.75) * (1 - k / N) ** 1.3)))
             prev = (tip, base)
 
     def ghosts(self, c, who, t, style, flat):
@@ -1013,15 +1014,24 @@ class Renderer:
         c.saveLayer(None, fill(col("#ffffff", 0.8)))
         if armed and wd > thr * 2:
             wc = flat or style.get("trail", "#ffffff")
+            sf = style.get("smear_from")    # long polearms: smear only the head end
+
+            def WP(K):
+                if sf is None:
+                    return [P(K, k) for k in wkeys]
+                a_, b_ = P(K, "w0"), P(K, "tip")
+                return [(a_[0] + (b_[0] - a_[0]) * sf, a_[1] + (b_[1] - a_[1]) * sf), b_]
+            wa = style.get("smear_a", 0.8)
             for a, b in zip(Js[:-1], Js[1:]):
-                for k0, k1 in zip(wkeys[:-1], wkeys[1:]):
+                pa, pb_ = WP(a), WP(b)
+                for k in range(len(pa) - 1):
                     path = skia.Path()
-                    path.moveTo(*P(a, k0))
-                    path.lineTo(*P(a, k1))
-                    path.lineTo(*P(b, k1))
-                    path.lineTo(*P(b, k0))
+                    path.moveTo(*pa[k])
+                    path.lineTo(*pa[k + 1])
+                    path.lineTo(*pb_[k + 1])
+                    path.lineTo(*pb_[k])
                     path.close()
-                    c.drawPath(path, fill(col(wc, 0.8)))
+                    c.drawPath(path, fill(col(wc, wa)))
         if f.drawn:
             # one solid swept shape per limb (a drawn smear), not repeated limbs
             c.restore()

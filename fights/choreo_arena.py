@@ -15,13 +15,15 @@ SKIN_S = "#c99063"      # spartan
 GLAD = dict(name="GLADIATOR", kit="retiarius", body=SKIN_G, back="#8a5530", outline="#20140c",
             hair="#24160c", sword="spear", spear_kind="trident", blade=104, butt=58,
             grip_off=-30, head_len=24, wood="#7b5634", steel="#dfe5ea",
-            alt_kind="pugio", alt_blade=24, ghost="#c58a5a", trail="#fff1e0", limb=8.5,
+            alt_kind="pugio", alt_blade=24, ghost="#c58a5a", trail="#f3e2c8", limb=8.5,
+            smear_from=0.6, smear_a=0.42, trail_a=0.45, trail_from=0.55,
             size=1.0, springs={"sw": (60, 0.62)})
 SPARTAN = dict(name="SPARTAN", kit="hoplite", body=SKIN_S, back="#a06e48", outline="#20140c",
                hair="#2a1a10", locks="#2a1a10", crest="#a3161d", shield="aspis",
                sword="spear", spear_kind="dory", blade=146, butt=84, head_len=28,
                wood="#a77a48", steel="#d9dde0", alt_kind="xiphos", alt_blade=50,
-               ghost="#d9a060", trail="#fff0d6", limb=8.5, size=1.04, cloak=True,
+               ghost="#d9a060", trail="#f3e2c8", limb=8.5,
+               smear_from=0.6, smear_a=0.42, trail_a=0.45, trail_from=0.55, size=1.04, cloak=True,
                springs={"sw": (60, 0.62)})
 
 # ---------------------------------------------------------------- retiarius
@@ -131,6 +133,17 @@ pose("hp_x_bash", "hp_x_guard", T=26, H=10, uaf=200, faf=160, sw=110, uab=95, fa
 pose("hp_x_hurt", "hp_x_guard", T=-14, H=-16, uaf=170, faf=150, sw=150)
 pose("hp_victory", T=-4, H=-12, uaf=20, faf=5, sw=5, grip=0, uab=110, fab=30,
      thf=150, shf=182, thb=212, shb=196, alt=1, nosw=0)
+
+# v2: extra exchanges
+pose("rt_parry", "rt_guard", T=-6, H=-6, uaf=70, faf=20, sw=40)
+pose("rt_parry_lo", "rt_guard", T=4, H=2, uaf=110, faf=70, sw=80, grip=1, uab=150, fab=110)
+pose("rt_jab_hi", "rt_jab", T=24, H=12, uaf=80, faf=78, sw=80)
+pose("rt_two_jab", "rt_jab", grip=1, uab=120, fab=95)
+pose("rt_two_parry", "rt_two", T=-6, H=-6, uaf=70, faf=15, sw=35, uab=100, fab=40)
+pose("rt_kick_p", "kick", alt=1, grip=0, uaf=130, faf=60, sw=72, uab=200, fab=170)
+pose("hp_x_parry", "hp_x_guard", T=-6, H=-6, uaf=70, faf=10, sw=25)
+pose("hp_x_shield_hi", "hp_x_guard", T=-4, H=-8, uab=60, fab=0)
+pose("hp_x_shield_lo", "hp_x_guard", T=22, H=16, uab=150, fab=120, thf=125, shf=180, thb=232, shb=214)
 
 BRONZE = "#c9973a"
 
@@ -270,6 +283,133 @@ def build(drawn=True, look=False):
     A(pb + 0.25, "rt_guard", -265, "in", sq=-0.12)
     E(pb + 0.25, "ground", x=-265, v=0.4)
     B(pb + 0.40, "hp_guard", 80, "out")
+    # =========================================================== 8-14 spear duel (v2)
+    P = pb + 0.40
+    A(P + 0.30, "rt_walk1", -258)
+    E(P + 0.30, "step", who="A", v=0.5)
+    B(P + 0.35, "hp_walk1", 66)
+    E(P + 0.35, "step", who="B", v=0.6)
+    A(P + 0.62, "rt_guard", -250, "io")
+    B(P + 0.66, "hp_guard", 60, "io")
+    # dory at his face: he beats it up with the trident shaft
+    d1 = P + 1.00
+    B(d1 - 0.20, "hp_thrust_wind", 68, "back")
+    B(d1, "hp_thrust", 12, "snap", sw=96)
+    E(d1 - 0.04, "thrust", v=0.9)
+    A(d1 - 0.10, "rt_guard", -252, "io")
+    A(d1 - 0.01, "rt_parry", -258, "snap")
+    E(d1, "clash", v=1.0)
+    stop(d1, 0.06)
+    A(d1 + 0.12, "rt_parry", -272, "out", T=-12)
+    B(d1 + 0.18, "hp_thrust", 24, "out", T=16)
+    # straight back in: a second thrust, and he drops under it
+    d2 = d1 + 0.44
+    B(d2 - 0.16, "hp_thrust_wind", 40, "back")
+    B(d2, "hp_thrust", -40, "snap", sw=94)
+    E(d2 - 0.04, "thrust", v=1.0)
+    A(d2 - 0.10, "rt_guard", -290, "io")
+    A(d2 - 0.03, "rt_guard", -350, "snap", T=-24, H=-22, sq=0.05)
+    E(d2 - 0.02, "swoosh", v=0.9)
+    E(d2 + 0.04, "ooh", v=0.8)
+    B(d2 + 0.20, "hp_thrust", -30, "out", T=14)
+    B(d2 + 0.40, "hp_guard", 14, "io")
+    # from the crouch: trident at the shins, then at the face; the aspis
+    # drops, then jumps up to meet each one
+    d3 = d2 + 0.46
+    A(d3 - 0.16, "rt_jab_wind", -330, "back")
+    A(d3, "rt_jab", -246, "snap", sw=112)
+    E(d3 - 0.04, "thrust", v=0.8)
+    B(d3 - 0.12, "hp_guard", 14, "io")
+    B(d3 - 0.02, "hp_shield_low", 16, "snap")
+    E(d3, "shieldhit", by="A", on="B", v=1.0)
+    stop(d3, 0.05)
+    A(d3 + 0.16, "rt_guard", -290, "out")
+    B(d3 + 0.14, "hp_shield_low", 26, "out", T=14)
+    d4 = d3 + 0.40
+    A(d4 - 0.14, "rt_jab_wind", -310, "back")
+    A(d4, "rt_jab_hi", -240, "snap")
+    E(d4 - 0.04, "thrust", v=0.9)
+    B(d4 - 0.10, "hp_guard", 24, "io")
+    B(d4 - 0.02, "hp_shield_high", 22, "snap")
+    E(d4, "shieldhit", by="A", on="B", v=1.1)
+    stop(d4, 0.06)
+    A(d4 + 0.18, "rt_guard", -290, "out")
+    B(d4 + 0.16, "hp_shield_high", 36, "out", T=-12)
+    B(d4 + 0.36, "hp_guard", 40, "io")
+    # the spartan lunges again: the dory catches between the prongs and they
+    # strain over the bind
+    d5 = d4 + 0.62
+    B(d5 - 0.18, "hp_thrust_wind", 60, "back")
+    B(d5, "hp_thrust", -5, "snap", sw=95)
+    E(d5 - 0.04, "thrust", v=1.0)
+    A(d5 - 0.10, "rt_guard", -280, "io")
+    A(d5 - 0.01, "rt_parry_lo", -272, "snap")
+    E(d5, "clash", v=1.2, big=True)
+    stop(d5, 0.08)
+    E(d5 + 0.05, "ooh", v=0.9)
+    A(d5 + 0.20, "rt_parry_lo", -268, "io", T=12)
+    B(d5 + 0.20, "hp_thrust", -8, "io", T=30)
+    A(d5 + 0.45, "rt_parry_lo", -272, "io", T=16, sq=-0.06)
+    B(d5 + 0.45, "hp_thrust", -4, "io", T=32, sq=-0.06)
+    E(d5 + 0.30, "zip", v=0.5)
+    # he wrenches the dory free and rams the aspis into him
+    d6 = d5 + 0.78
+    B(d6 - 0.18, "hp_guard", -10, "back", sq=-0.1)
+    B(d6, "hp_bash", -80, "snap")
+    E(d6 - 0.04, "zip", v=0.8)
+    A(d6 - 0.12, "rt_guard", -255, "io", thf=160, shf=186, thb=200, shb=212)
+    E(d6, "hit", by="B", on="A", part="hab", v=1.2, dmg=0)
+    stop(d6, 0.07)
+    A(d6 + 0.02, "recoil", -268, "snap", sw=60, grip=0)
+    A(d6 + 0.30, "stagger", -345, "out", sw=70, grip=0)
+    E(d6 + 0.30, "step", who="A", v=0.7)
+    B(d6 + 0.30, "hp_bash", -74, "out", T=14)
+    B(d6 + 0.55, "hp_guard", -40, "io")
+    A(d6 + 0.55, "rt_guard", -350, "io")
+    # he answers with a spinning overhead swing: the aspis takes it high
+    d7 = d6 + 0.95
+    A(d7 - 0.22, "rt_over_wind", -362, "back")
+    A(d7, "rt_over", -255, "snap", sw=90)
+    E(d7 - 0.05, "swoosh", v=1.0, heavy=True)
+    B(d7 - 0.12, "hp_guard", 2, "io")
+    B(d7 - 0.02, "hp_shield_high", 0, "snap")
+    E(d7, "shieldhit", by="A", on="B", v=1.4, big=True)
+    stop(d7, 0.09)
+    E(d7 + 0.05, "ooh", v=1.0)
+    B(d7 + 0.14, "hp_shield_high", 20, "out", T=-16, H=-14)
+    A(d7 + 0.22, "rt_over", -270, "out", T=12, sw=96)
+    A(d7 + 0.45, "rt_guard", -315, "io")
+    B(d7 + 0.40, "hp_guard", 30, "io")
+    # the dory sweeps at his legs; he hops it and stabs at the shoulder
+    d8 = d7 + 0.70
+    B(d8 - 0.16, "hp_thrust_wind", 36, "back")
+    B(d8, "hp_thrust_low", -60, "snap")
+    E(d8 - 0.04, "thrust", v=1.0)
+    A(d8 - 0.14, "crouch", -322, "back", sw=96, grip=0, uaf=130, faf=85, uab=200, fab=170, sq=-0.12)
+    A(d8 - 0.02, "jump_tuck", -345, "out", air=55, sw=96, grip=0, uaf=120, faf=80, uab=200, fab=170)
+    E(d8 - 0.02, "swoosh", v=0.8)
+    A(d8 + 0.20, "rt_guard", -355, "in", sq=-0.12)
+    E(d8 + 0.20, "ground", x=-355, v=0.5)
+    B(d8 + 0.20, "hp_thrust_low", -50, "out", T=22)
+    B(d8 + 0.36, "hp_guard", -20, "io")
+    d9 = d8 + 0.58
+    A(d9 - 0.14, "rt_jab_wind", -362, "back")
+    A(d9, "rt_jab_hi", -265, "snap", sw=76)
+    E(d9 - 0.04, "thrust", v=1.0)
+    B(d9 - 0.06, "hp_guard", -22, "io", uab=150, fab=110)
+    E(d9, "armor", by="A", on="B", v=1.1)
+    stop(d9, 0.07)
+    B(d9 + 0.04, "hp_guard", 4, "snap", T=-14, H=-12)
+    E(d9 + 0.04, "flinch", who="B", v=0.8)
+    A(d9 + 0.20, "rt_jab_hi", -280, "out")
+    # both give ground and reset
+    pb = d9 + 0.40
+    A(pb, "rt_walk2", -262, "io")
+    E(pb, "step", who="A", v=0.4)
+    A(pb + 0.25, "rt_guard", -265, "io")
+    B(pb + 0.10, "hp_walk2", 20, "io")
+    E(pb + 0.10, "step", who="B", v=0.5)
+    B(pb + 0.40, "hp_guard", 80, "io")
     # =========================================================== 8-11 net 1
     n1 = pb + 1.05
     A(pb + 0.55, "rt_walk1", -275)
@@ -305,6 +445,35 @@ def build(drawn=True, look=False):
     B(th + 0.25, "hp_thrust_low", -76, "out", T=20)
     B(th + 0.55, "hp_guard", -55, "io")
     A(th + 0.60, "rt_guard", -345, "io")
+    # bleeding and angry, he hammers the aspis: low, high, low (v2)
+    f1 = th + 1.00
+    for i, (pz, hi) in enumerate((("rt_jab", 0), ("rt_jab_hi", 1), ("rt_jab", 0))):
+        tj = f1 + 0.34 * i
+        bxj = -50 + 10 * i
+        A(tj - 0.14, "rt_jab_wind", -372 + 6 * i, "back")
+        A(tj, pz, bxj - 262, "snap", **({} if hi else {"sw": 112}))
+        E(tj - 0.04, "thrust", v=0.9)
+        B(tj - 0.10, "hp_guard", bxj, "io")
+        B(tj - 0.02, "hp_shield_high" if hi else "hp_shield_low", bxj, "snap")
+        E(tj, "shieldhit", by="A", on="B", v=1.0 + 0.1 * i)
+        stop(tj, 0.05)
+        A(tj + 0.15, "rt_guard", -335 + 6 * i, "out")
+        B(tj + 0.12, "hp_shield_high" if hi else "hp_shield_low", bxj + 10, "out")
+    E(f1 + 0.70, "crowd", v=0.9, dur=1.5)
+    # the spartan's counter-thrust: he leans back out of reach
+    f4 = f1 + 1.05
+    B(f4 - 0.30, "hp_guard", -26, "io")
+    B(f4 - 0.16, "hp_thrust_wind", -20, "back")
+    B(f4, "hp_thrust", -95, "snap", sw=92)
+    E(f4 - 0.04, "thrust", v=1.0)
+    A(f4 - 0.12, "rt_guard", -315, "io")
+    A(f4 - 0.02, "rt_guard", -372, "snap", T=-24, H=-22, sq=0.05)
+    E(f4 - 0.02, "swoosh", v=0.9)
+    A(f4 + 0.20, "rt_guard", -360, "out", T=-6)
+    B(f4 + 0.22, "hp_thrust", -85, "out", T=18)
+    B(f4 + 0.42, "hp_guard", -55, "io")
+    A(f4 + 0.45, "rt_guard", -345, "io")
+    th = f4 - 0.15
     # =========================================================== 11-15 net 2
     # standoff: they circle, he whirls the net again
     s2 = th + 0.95
@@ -401,11 +570,11 @@ def build(drawn=True, look=False):
     # =========================================================== 16-21 knife fight
     k0 = cut + 0.75
     A(k0 - 0.30, "rt_p_guard", -345, "io", thf=160, shf=186, thb=200, shb=212)
-    B(k0 - 0.30, "hp_x_guard", -140, "io", thf=160, shf=186, thb=200, shb=212)
+    B(k0 - 0.30, "hp_x_guard", -105, "io", thf=160, shf=186, thb=200, shb=212)
     # 1: xiphos thrust over the shield, beaten aside with the pugio
     k1 = k0 + 0.10
-    B(k1 - 0.15, "hp_x_thrust_wind", -135, "back")
-    B(k1, "hp_x_thrust", -175, "snap")
+    B(k1 - 0.15, "hp_x_thrust_wind", -100, "back")
+    B(k1, "hp_x_thrust", -140, "snap")
     A(k1 - 0.08, "rt_p_guard", -345, "io")
     A(k1 - 0.01, "rt_p_parry", -350, "snap")
     E(k1, "clash", v=1.0)
@@ -413,17 +582,17 @@ def build(drawn=True, look=False):
     A(k1 + 0.10, "rt_p_parry", -365, "out")
     # 2: pugio slash, taken on the aspis
     k2 = k1 + 0.36
-    B(k1 + 0.18, "hp_x_guard", -165, "io")
+    B(k1 + 0.18, "hp_x_guard", -130, "io")
     A(k2 - 0.14, "rt_p_wind", -372, "back")
     A(k2, "rt_p_slash", -300, "snap")
-    B(k2 - 0.03, "hp_x_guard", -167, "snap", uab=110, fab=60, T=-6)
+    B(k2 - 0.03, "hp_x_guard", -132, "snap", uab=110, fab=60, T=-6)
     E(k2, "shieldhit", by="A", on="B", v=0.9)
     stop(k2, 0.05)
     A(k2 + 0.14, "rt_p_slash", -318, "out")
     # 3: overhead xiphos, parried high with the pugio
     k3 = k2 + 0.38
-    B(k3 - 0.16, "hp_x_over_wind", -150, "back")
-    B(k3, "hp_x_over", -180, "snap")
+    B(k3 - 0.16, "hp_x_over_wind", -115, "back")
+    B(k3, "hp_x_over", -145, "snap")
     # (he sways back out of it: the cut whistles past his face)
     A(k3 - 0.12, "rt_p_guard", -322, "io")
     A(k3 - 0.02, "rt_p_guard", -352, "snap", T=-24, H=-20, sq=0.05)
@@ -432,21 +601,99 @@ def build(drawn=True, look=False):
     A(k3 + 0.16, "rt_p_guard", -350, "out", T=-10)
     # 4: he ducks the side cut and slices the spartan's sword arm
     k4 = k3 + 0.45
-    B(k3 + 0.22, "hp_x_guard", -175, "io")
-    B(k4 - 0.16, "hp_x_side_wind", -168, "back")
-    B(k4 - 0.02, "hp_x_side", -190, "snap")
+    B(k3 + 0.22, "hp_x_guard", -140, "io")
+    B(k4 - 0.16, "hp_x_side_wind", -133, "back")
+    B(k4 - 0.02, "hp_x_side", -155, "snap")
     A(k4 - 0.14, "rt_p_low", -352, "back")
     A(k4 + 0.06, "rt_p_slash", -322, "snap", T=34, uaf=60, faf=40, sw=60)
-    E(k4 + 0.06, "hit", by="A", on="B", v=1.1, dmg=15, limb=("elf", "haf", 0.5), blood=14)
+    E(k4 + 0.06, "hit", by="A", on="B", v=1.1, dmg=15, limb=("elf", "haf", 0.85), blood=14)
     stop(k4 + 0.06, 0.07)
-    B(k4 + 0.08, "hp_x_hurt", -174, "snap")
+    B(k4 + 0.08, "hp_x_hurt", -139, "snap")
     E(k4 + 0.08, "flinch", who="B", v=1.0)
-    B(k4 + 0.36, "hp_x_guard", -160, "out")
+    B(k4 + 0.36, "hp_x_guard", -125, "out")
     A(k4 + 0.30, "rt_p_guard", -325, "out")
+    # (v2) the cut arm only makes him angrier: thrust, beaten aside
+    m1 = k4 + 0.80
+    B(m1 - 0.16, "hp_x_thrust_wind", -115, "back")
+    B(m1, "hp_x_thrust", -150, "snap")
+    E(m1 - 0.04, "thrust", v=0.9)
+    A(m1 - 0.08, "rt_p_guard", -340, "io")
+    A(m1 - 0.01, "rt_p_parry", -348, "snap")
+    E(m1, "clash", v=1.0)
+    stop(m1, 0.05)
+    A(m1 + 0.12, "rt_p_parry", -360, "out")
+    B(m1 + 0.16, "hp_x_guard", -130, "out")
+    # he stamps a kick into the aspis and the spartan rocks back
+    m2 = m1 + 0.42
+    A(m2 - 0.14, "kick_wind", -352, "back", alt=1, grip=0, uaf=130, faf=60, sw=72, uab=200, fab=170)
+    A(m2, "rt_kick_p", -322, "snap")
+    B(m2 - 0.06, "hp_x_guard", -130, "io", uab=110, fab=60)
+    E(m2, "shieldbang", by="A", on="B", v=1.2)
+    stop(m2, 0.06)
+    B(m2 + 0.04, "hp_x_guard", -93, "snap", T=-14, H=-10, uab=110, fab=60)
+    B(m2 + 0.30, "hp_x_guard", -85, "out")
+    A(m2 + 0.22, "rt_p_guard", -340, "out")
+    # pugio lunge at the belly; the xiphos knocks it wide
+    m3 = m2 + 0.55
+    A(m3 - 0.14, "rt_p_wind", -352, "back")
+    A(m3, "rt_p_slash", -270, "snap")
+    E(m3 - 0.04, "swoosh", v=0.8)
+    B(m3 - 0.08, "hp_x_guard", -87, "io")
+    B(m3 - 0.01, "hp_x_parry", -83, "snap")
+    E(m3, "clash", v=1.0)
+    stop(m3, 0.05)
+    A(m3 + 0.12, "rt_p_slash", -282, "out", T=10)
+    # and the return cut opens his chest
+    m4 = m3 + 0.30
+    B(m4 - 0.12, "hp_x_side_wind", -90, "back")
+    B(m4, "hp_x_side", -115, "snap")
+    A(m4 - 0.04, "rt_p_guard", -300, "io")
+    E(m4, "hit", by="B", on="A", v=1.1, dmg=12, limb=("sho", "hip", 0.35), blood=12)
+    stop(m4, 0.07)
+    A(m4 + 0.02, "recoil", -330, "snap", alt=1)
+    E(m4 + 0.02, "flinch", who="A", v=0.9)
+    E(m4 + 0.06, "ooh", v=0.9)
+    A(m4 + 0.30, "stagger", -365, "out", alt=1)
+    B(m4 + 0.26, "hp_x_side", -115, "out", T=12)
+    B(m4 + 0.60, "hp_x_guard", -125, "io")
+    A(m4 + 0.60, "rt_p_guard", -325, "io")
+    # bleeding, he flies back in: pugio on the xiphos, pugio on the bronze
+    m5 = m4 + 0.95
+    A(m5 - 0.14, "rt_p_wind", -340, "back")
+    A(m5, "rt_p_slash", -290, "snap", sw=70)
+    E(m5 - 0.04, "swoosh", v=0.8)
+    B(m5 - 0.08, "hp_x_guard", -128, "io")
+    B(m5 - 0.01, "hp_x_parry", -126, "snap")
+    E(m5, "clash", v=1.0)
+    stop(m5, 0.05)
+    A(m5 + 0.12, "rt_p_slash", -300, "out", sw=78)
+    m6 = m5 + 0.32
+    A(m6 - 0.12, "rt_p_wind", -318, "back")
+    A(m6, "rt_p_slash", -298, "snap")
+    E(m6 - 0.04, "swoosh", v=0.8)
+    B(m6 - 0.08, "hp_x_guard", -124, "io")
+    B(m6 - 0.02, "hp_x_guard", -122, "snap", uab=110, fab=60, T=-6)
+    E(m6, "shieldhit", by="A", on="B", v=1.0)
+    stop(m6, 0.05)
+    A(m6 + 0.14, "rt_p_slash", -296, "out")
+    # the xiphos stabs back; he spins out of it
+    m7 = m6 + 0.42
+    B(m7 - 0.14, "hp_x_thrust_wind", -118, "back")
+    B(m7, "hp_x_thrust", -160, "snap")
+    E(m7 - 0.04, "thrust", v=0.9)
+    A(m7 - 0.10, "rt_p_guard", -305, "io")
+    A(m7 - 0.01, "rt_p_guard", -350, "snap", T=-24, H=-20, sq=0.05)
+    E(m7 - 0.02, "swoosh", v=1.0)
+    E(m7 + 0.02, "ooh", v=0.8)
+    A(m7 + 0.20, "rt_p_guard", -340, "out", T=-8)
+    B(m7 + 0.22, "hp_x_thrust", -150, "out", T=14)
+    B(m7 + 0.45, "hp_x_guard", -125, "io")
+    A(m7 + 0.45, "rt_p_guard", -325, "io")
+    k4 = m7 + 0.15
     # 5: the shield bash sends him sprawling, back toward his trident
     k5 = k4 + 0.75
-    B(k5 - 0.20, "hp_x_guard", -154, "back", sq=-0.1)
-    B(k5, "hp_x_bash", -232, "snap")
+    B(k5 - 0.20, "hp_x_guard", -119, "back", sq=-0.1)
+    B(k5, "hp_x_bash", -197, "snap")
     E(k5 - 0.04, "zip", v=0.8)
     A(k5 - 0.10, "rt_p_slash", -318, "io")
     E(k5, "hit", by="B", on="A", part="hab", v=1.3, dmg=0, big=True)
@@ -456,8 +703,8 @@ def build(drawn=True, look=False):
     A(k5 + 0.56, "fallen", -500, "in", rot=-360, alt=1, nosw=1)
     E(k5 + 0.56, "thud", v=1.0)
     E(k5 + 0.56, "dust", x=-500, v=0.9)
-    B(k5 + 0.30, "hp_x_bash", -238, "out", T=14)
-    B(k5 + 0.60, "hp_x_guard", -242, "io")
+    B(k5 + 0.30, "hp_x_bash", -203, "out", T=14)
+    B(k5 + 0.60, "hp_x_guard", -207, "io")
     bx = -242
     # =========================================================== 21-25 the end
     # he rolls to the trident, snatches it up and leaps at the spartan; the
@@ -472,6 +719,50 @@ def build(drawn=True, look=False):
     B(g0 + 0.20, "hp_x_guard", bx - 20, "io", thf=160, shf=186, thb=200, shb=212)
     B(g0 + 0.50, "hp_x_guard", bx - 40, "io")
     bx -= 40                                        # -300
+    # (v2) trident in both hands now: three fast jabs into the aspis, a cut
+    # at the shaft, and the shield shoves him back to the wall of sand
+    R = dict(rot=-360)
+    r0 = g0 + 0.75
+    A(r0, "rt_two", ax + 15, "out", **R)
+    B(r0, "hp_x_guard", bx + 50, "io")
+    E(r0 - 0.10, "crowd", v=1.0, dur=2.5)
+    for i, hi in enumerate((0, 1, 0)):
+        tj = g0 + 1.10 + 0.32 * i
+        bxj = bx + 50 - 8 * i
+        A(tj - 0.14, "rt_two", bxj - 300, "back", T=-6, **R)
+        A(tj, "rt_two_jab", bxj - 262, "snap", sw=(80 if hi else 108), **R)
+        E(tj - 0.04, "thrust", v=1.0)
+        B(tj - 0.10, "hp_x_guard", bxj, "io")
+        B(tj - 0.02, "hp_x_shield_hi" if hi else "hp_x_shield_lo", bxj - 2, "snap")
+        E(tj, "shieldhit", by="A", on="B", v=1.0 + 0.1 * i)
+        stop(tj, 0.05)
+        A(tj + 0.15, "rt_two", bxj - 290, "out", **R)
+        B(tj + 0.12, "hp_x_shield_hi" if hi else "hp_x_shield_lo", bxj + 6, "out")
+    # the spartan steps in and chops at the shaft: steel on steel
+    r4 = g0 + 2.20
+    B(r4 - 0.18, "hp_x_over_wind", bx + 10, "back")
+    B(r4, "hp_x_over", bx - 20, "snap")
+    E(r4 - 0.04, "swoosh", v=0.9)
+    A(r4 - 0.10, "rt_two", ax + 25, "io", **R)
+    A(r4 - 0.01, "rt_two_parry", ax + 20, "snap", **R)
+    E(r4, "clash", v=1.2, big=True)
+    stop(r4, 0.08)
+    A(r4 + 0.14, "rt_two_parry", ax + 5, "out", T=-14, **R)
+    B(r4 + 0.16, "hp_x_over", bx - 10, "out", T=14)
+    # shield charge: he hops back out of it and crouches, ready to spring
+    r5 = r4 + 0.50
+    B(r5 - 0.16, "hp_x_guard", bx + 10, "back", sq=-0.1)
+    B(r5, "hp_x_bash", bx - 40, "snap")
+    E(r5 - 0.04, "zip", v=0.8)
+    A(r5 - 0.10, "crouch", ax + 10, "back", sw=90, grip=1, uaf=120, faf=80, sq=-0.12, **R)
+    A(r5 + 0.04, "jump_tuck", ax - 30, "out", air=42, sw=90, grip=1, uaf=120, faf=80, **R)
+    E(r5 + 0.02, "swoosh", v=0.7)
+    A(r5 + 0.24, "crouch", ax - 50, "in", sw=100, grip=1, uaf=60, faf=20, sq=-0.14, **R)
+    E(r5 + 0.24, "ground", x=ax - 50, v=0.5)
+    A(r5 + 0.55, "crouch", ax + 20, "io", sw=150, grip=1, uaf=20, faf=0, sq=-0.16, **R)
+    B(r5 + 0.25, "hp_x_bash", bx - 36, "out", T=12)
+    B(r5 + 0.55, "hp_x_guard", bx, "io")
+    g0 = r5 + 0.55 - 0.50
     lp = g0 + 0.62
     # he charges with the trident levelled; the aspis turns the prongs up and
     # the spartan steps in under them
@@ -494,7 +785,7 @@ def build(drawn=True, look=False):
     E(tk, "decap", by="B", who="A")
     E(tk + 0.01, "kill", song=True)
     E(tk + 0.10, "wow", v=1.0)
-    E(3.6, "song", name="song_rave", drop=16.07, drop_at=tk, duck_at=tk - 1.3,
+    E(3.6, "song", name="song_rave", drop=32.06, drop_at=tk, duck_at=tk - 1.3,
       pre=0.34, duck=0.12, post=0.95)
     stop(tk, 0.10)
     bx -= 88
@@ -502,12 +793,12 @@ def build(drawn=True, look=False):
     A(tk + 0.02, "rt_jab", ax + 4, "io", rot=-360, sw=40, grip=1, T=10, H=-10, headless=1)
     fz = tk + 0.12
     E(fz, "freezeframe", dur=1.2, zoom=0.18, x=bx - 40)
-    A(fz + 0.30, "kneel", ax - 25, "out", rot=-360, headless=1, grip=0, nosw=1)
-    A(fz + 0.75, "fallen", ax - 60, "in", rot=-360, headless=1, nosw=1)
+    A(fz + 0.30, "kneel", ax - 60, "out", rot=-360, headless=1, grip=0, nosw=1)
+    A(fz + 0.75, "fallen", ax - 115, "in", rot=-360, headless=1, nosw=1)
     E(fz + 0.30, "prop", id="trident2", style=GLAD,
-      keys=[(fz + 0.30, "held", "A"), (fz + 0.70, ax - 10, 4, 10)], until=1e9)
+      keys=[(fz + 0.30, "held", "A"), (fz + 0.70, ax - 40, 4, 10)], until=1e9)
     E(fz + 0.75, "thud", v=1.0)
-    E(fz + 0.75, "dust", x=ax - 60, v=1.0)
+    E(fz + 0.75, "dust", x=ax - 115, v=1.0)
     E(fz + 0.75, "swordland", v=0.6)
     B(fz + 0.30, "hp_x_side", bx - 6, "out", T=10, uab=200, fab=220)
     B(fz + 0.90, "hp_x_guard", bx, "io")
