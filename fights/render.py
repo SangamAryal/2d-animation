@@ -226,6 +226,12 @@ class Fight:
             who = [i for i, _, st in self.fighters if st.get("kit") == "retiarius"][0]
             self.net = net.NetSim(self, who, self.ev, self.end)
         self.cloaks = [(t, kw) for t, k, kw in self.ev if k == "cloak"]
+        self.props = [(t, kw) for t, k, kw in self.ev if k == "prop"]
+        for t_, k_, kw_ in self.ev:
+            if k_ == "prop_end":
+                for _, pk in self.props:
+                    if pk["id"] == kw_["id"]:
+                        pk["until"] = t_
         if self.fluid:
             import feet
             for i, tr, st in self.fighters:
@@ -360,8 +366,17 @@ class Renderer:
                 A = f.joints(kw["by"], t)
                 on = kw.get("on") or f.other(kw["by"])
                 B = f.joints(on, t)
-                if k == "armor":
+                if kw.get("contact") is not None:
+                    pt = kw["contact"]
+                elif k == "armor":
                     pt = seg_closest(A["guard"], A["tip"], B["hip"], B["neck"])
+                elif B.get("aspis"):
+                    import ancient
+                    (cx_, cy_), rr_ = ancient.aspis_frame(B)
+                    tp_ = A["tip"]
+                    dd_ = math.hypot(tp_[0] - cx_, tp_[1] - cy_)
+                    pt = tp_ if dd_ <= rr_ else (cx_ + (tp_[0] - cx_) / dd_ * rr_, cy_ + (tp_[1] - cy_) / dd_ * rr_)
+                    kw["gap"] = max(0.0, dd_ - rr_)
                 else:
                     pt = shield_frame(B)[0]
                 self.fx.append((vt, "clash", dict(kw, pt=pt, seed=seed,
@@ -1709,6 +1724,9 @@ class Renderer:
             self.draw_craters(c, vt, flat)
         elements.draw_ground(self, c, t, flat)
         elements.draw_back(self, c, t, flat)
+        if f.props:
+            import ancient
+            ancient.draw_props(self, c, t, flat)
         powers.draw_world(self, c, t, vt, flat)
         for who in f.ids:
             tr, style = f.tracks[who]

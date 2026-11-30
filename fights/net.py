@@ -71,14 +71,10 @@ class NetSim:
         R = 12.5 * S
         hx, hy = J["head"]
         pts = [(hx + R * 1.9 * math.cos(a), hy + R * 1.9 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 9)[:-1]]
-        pts += [J["neck"], J["sho"], J["elf"], J["haf"]]
+        pts += [J["neck"], J["sho"], J["elf"]]
         if at in ("arm", "weapon", "all"):
-            pts += [((J["haf"][0] * 2 + J["tip"][0]) / 3, (J["haf"][1] * 2 + J["tip"][1]) / 3)]
-        if J.get("aspis"):
-            import ancient
-            (cx, cy), r = ancient.aspis_frame(J)
-            pts += [(cx + r * 0.7 * math.cos(a), cy + r * 0.7 * math.sin(a) + 6) for a in (0.6, 1.6, 2.6)]
-        pts += [((J["hip"][0] + J["neck"][0]) / 2, (J["hip"][1] + J["neck"][1]) / 2)]
+            pts += [J["haf"]]
+        pts += [((J["hip"][0] + J["neck"][0] * 2) / 3, (J["hip"][1] + J["neck"][1] * 2) / 3)]
         return pts, J
 
     def ground_spot(self, t0):
@@ -271,7 +267,7 @@ class NetSim:
         cx = sum(q[0] for q in hull) / len(hull)
         cy = sum(q[1] for q in hull) / len(hull)
         s = D["settle"]
-        grow = 1.12 + 0.25 * (1 - s)
+        grow = 1.05 + 0.25 * (1 - s)
         out = []
         for q in hull:
             x = cx + (q[0] - cx) * grow

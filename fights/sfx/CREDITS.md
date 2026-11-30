@@ -39,3 +39,7 @@ Fight 08 (chain sickle vs twin swords), chain sounds, loudness-normalised:
 - `chain_hit_1..3`: rpg80 chain sounds via github.com/Assangejulian/unwritten-world-civbench;
   `chain_rattle`: via github.com/hoimankyuen/lilhorrorgame2026; `chain_drop`, `chain_pull`:
   SoundBits chains via github.com/lmaxsmith/BubbleMath; `chain_reel`: ReelChains via github.com/maxlep/MeatScape.
+
+Fight 10 (gladiator vs spartan), arena crowd + horn, loudness-normalised:
+- `crowd_arena`, `crowd_cheer`, `crowd_ooh_1`, `crowd_wow_1`, `crowd_gasp_1`: via github.com/clintcan/3d-fighter
+  (assets/audio/ambience, Git LFS). `war_horn`: via github.com/Alathra/Alathra-Beyond-Resourcepack.

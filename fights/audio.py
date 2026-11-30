@@ -299,6 +299,49 @@ def edit_kit(put, rng, t0, kind, kw):
             put(t0 - 0.05, fade(pitch(sample("fast_whoosh"), 1.2 * r), 0, 0.1, 0.4), 0.4 * v)
         return True
     CHAIN = ["chain_hit_1", "chain_hit_2", "chain_hit_3"]
+    # ---- fight 10: arena crowd, horn, the retiarius' net
+    if kind == "crowd":
+        d_ = kw.get("dur", 3.0)
+        x = sample("crowd_arena")
+        o = int(rng.uniform(0, max(1, len(x) / SR - d_ - 1)) * SR)
+        put(t0, fade(x[o:o + int(d_ * SR)], 0.4, min(1.2, d_ * 0.4)), 0.35 * v)
+        if v >= 1.0:
+            put(t0 + 0.1, fade(sample("crowd_cheer"), 0.2, 1.0), 0.45 * v)
+        return True
+    if kind in ("ooh", "gasp", "wow"):
+        put(t0, fade(sample(f"crowd_{kind}_1"), 0.05, 0.6), 0.5 * v)
+        return True
+    if kind == "horn":
+        put(t0, fade(sample("war_horn"), 0.05, 1.0), 0.55 * v)
+        return True
+    if kind == "netthrow":
+        put(t0 - 0.03, fade(pitch(sample("fast_whoosh"), 0.8 * r), 0, 0.1, 0.5), 0.8 * v)
+        put(t0, pitch(pick(rng, SWISH), 0.7 * r), 0.5 * v)
+        put(t0 + 0.05, fade(pitch(sample("chain_rattle"), 1.6 * r), 0.02, 0.15, 0.35), 0.18 * v)
+        return True
+    if kind == "netland":
+        put(t0, fade(pitch(sample("chain_drop"), 1.5 * r), 0, 0.2, 0.5), 0.35 * v)
+        put(t0, pitch(sample(f"blunt_{rng.integers(1, 5)}"), 1.2 * r), 0.35 * v)
+        return True
+    if kind == "netwrap":
+        put(t0, pitch(pick(rng, CHAIN), 1.5 * r), 0.35 * v)
+        put(t0, pitch(sample("slap"), 0.8 * r), 0.6 * v)
+        put(t0, pitch(pick(rng, PUNCH), 1.2 * r), 0.4 * v)
+        return True
+    if kind == "netyank":
+        put(t0, fade(pitch(sample("chain_pull"), 0.8 * r), 0.0, 0.2, 0.6), 0.45 * v)
+        put(t0, pitch(sample("sword_sling"), 0.7 * r), 0.5 * v)
+        put(t0, pitch(pick(rng, PUNCH), 0.8 * r), 0.6 * v)
+        return True
+    if kind == "netdrag":
+        d_ = kw.get("dur", 0.6)
+        x = pitch(sample("chain_reel"), 0.75)
+        put(t0, fade(x[:int(d_ * SR)], 0.05, 0.2), 0.25 * v)
+        return True
+    if kind == "netcut":
+        put(t0, pitch(sample("katana_cut"), 1.2 * r), 0.7 * v)
+        put(t0, pitch(sample("sword_sling"), 1.3 * r), 0.4 * v)
+        return True
     if kind == "chainwhoosh":
         put(t0 - 0.04, pitch(sample("scythe_woosh_2"), 1.35 * r), 0.45 * v)
         put(t0 - 0.03, pitch(pick(rng, SWISH), 0.8 * r), 0.35 * v)

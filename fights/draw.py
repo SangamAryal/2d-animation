@@ -207,6 +207,12 @@ def draw_fighter(c, J, style, alpha=1.0, flat=None, tails=None):
         polyline(c, tails[1], stroke(col(flat or tc_, alpha), 2.8 * S))
         if style.get("locks"):
             polyline(c, [(q[0], q[1] - 3 * S) for q in tails[0]], stroke(col(flat or tc_, alpha), 3.0 * S))
+    aspis_behind = False
+    if style.get("shield") == "aspis" and p.get("noshield", 0) < 0.5:
+        (acx, _), _r = ancient.aspis_frame(J)
+        if (acx - J["hip"][0]) * J["facing"] < -6 * S:
+            aspis_behind = True       # swung behind him: drawn behind the body
+            ancient.draw_aspis(c, J, style, alpha, flat)
     if kit and not flat:
         ancient.outline_limbs(c, J, ("sho", "elb", "hab"), style, W, alpha)
         ancient.outline_limbs(c, J, ("hip", "knb", "ftb"), style, W, alpha)
@@ -317,7 +323,7 @@ def draw_fighter(c, J, style, alpha=1.0, flat=None, tails=None):
     if style.get("helm"):
         draw_helm(c, hx, hy, ux, uy, rx, ry, R, S, style, alpha, flat)
     if style.get("shield") == "aspis":
-        if p.get("noshield", 0) < 0.5:
+        if p.get("noshield", 0) < 0.5 and not aspis_behind:
             ancient.draw_aspis(c, J, style, alpha, flat)
     elif style.get("shield") and p.get("noshield", 0) < 0.5:
         ctr, up, ac = shield_frame(J)

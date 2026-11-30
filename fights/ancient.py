@@ -698,5 +698,68 @@ def cloak_layer(R, c, who, t, J, flat):
         land_y = 3.0 + 9 * math.sin(math.pi * k / max(1, n - 1)) + (2 if k % 2 else 0)
         e = u * u * (3 - 2 * u)
         flut = math.sin(dt * 10 + k) * 10 * (1 - u)
-        out.append((x + (land_x - x) * e + flut * 0.5, y + (land_y - y) * (u ** 1.6) + flut + 30 * math.sin(math.pi * u) * (1 - k / n)))
+        out.append((x + (land_x - x) * e + flut * 0.5, y + (land_y - y) * (u ** 1.6) + flut + 14 * math.sin(math.pi * u) * (1 - k / n)))
     draw_cloak(c, out, J0, 1.0, flat)
+
+
+# ================================================================ dropped weapons
+def prop_state(R, kw, t):
+    """Where a loose prop is at story time t: (x, y, ang) with ang the world
+    direction butt->tip in degrees, or None when not shown. Keys are
+    (t, x, y, ang) or (t, "stuck", who, ang): stuck = prongs in the aspis."""
+    keys = kw["keys"]
+    if t < keys[0][0] or t >= kw.get("until", 1e9):
+        return None
+    f = R.f
+
+    def at(k, tt):
+        if k[1] == "held":
+            Jh = f.joints_raw(k[2], tt)
+            st_ = f.tracks[k[2]][1]
+            ux_, uy_ = Jh["sw_dir"]
+            mid = ((Jh["hilt0"][0] + Jh["tip"][0]) / 2, (Jh["hilt0"][1] + Jh["tip"][1]) / 2)
+            return mid[0], mid[1], math.degrees(math.atan2(uy_, ux_)), False
+        if k[1] == "stuck":
+            JB = f.joints_raw(k[2], tt)
+            (cx, cy), r = aspis_frame(JB)
+            return cx, cy, k[3], True
+        return k[1], k[2], k[3], False
+    if t >= keys[-1][0]:
+        x, y, a, st = at(keys[-1], t)
+        return x, y, a, st
+    for k0, k1 in zip(keys[:-1], keys[1:]):
+        if k0[0] <= t < k1[0]:
+            u = (t - k0[0]) / (k1[0] - k0[0])
+            x0, y0, a0, s0 = at(k0, t)
+            x1, y1, a1, s1 = at(k1, t)
+            if s0 and not s1:
+                # thrown off: ballistic arc from the shield to the ground
+                h = kw.get("arc", 90)
+                x = x0 + (x1 - x0) * u
+                y = y0 + (y1 - y0) * u + h * 4 * u * (1 - u)
+                return x, y, a0 + (a1 - a0) * u, False
+            e = u * u * (3 - 2 * u) if not s0 else u
+            y = y0 + (y1 - y0) * (u * u if y1 < y0 else e)
+            return x0 + (x1 - x0) * e, y, a0 + (a1 - a0) * e, False
+    return None
+
+
+def draw_props(R, c, t, flat):
+    for et, kw in R.f.props:
+        s_ = prop_state(R, kw, t)
+        if s_ is None:
+            continue
+        x, y, a, stuck = s_
+        st = kw["style"]
+        S = st.get("size", 1.0)
+        ux, uy = math.cos(math.radians(a)), math.sin(math.radians(a))
+        L = (st.get("butt", 8) + 12 + st.get("blade", 72)) * S
+        if stuck:      # (x, y) is the tip, sunk a little into the bronze
+            tip = (x + ux * 4 * S, y + uy * 4 * S)
+        else:          # (x, y) is the middle of the shaft
+            tip = (x + ux * L / 2, y + uy * L / 2)
+        butt = (tip[0] - ux * L, tip[1] - uy * L)
+        haf = (butt[0] + ux * st.get("butt", 8) * S, butt[1] + uy * st.get("butt", 8) * S)
+        J = dict(hilt0=butt, tip=tip, haf=haf, size=S, facing=1, sw_dir=(ux, uy),
+                 p=dict(alt=0, nosw=0))
+        draw_polearm(c, J, st, 1.0, flat)

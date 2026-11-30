@@ -50,6 +50,8 @@ def _seg_seg(p1, q1, p2, q2):
 
 def weapon_segs(J, st):
     """Hard parts of a fighter's weapon as segments (with a 'blade' flag)."""
+    if st.get("kit") and J["p"].get("nosw", 0) > 0.5:
+        return []
     if st.get("twin"):
         out = []
         if J["p"].get("nosw", 0) < 0.5:
@@ -85,6 +87,8 @@ def clash_segs(J, st, blade=None, chain=False):
         if J["p"].get("nosw2", 0) < 0.5 and "tipb" in J and blade in (None, 2):
             out.append(_sub(J["guardb"], J["tipb"], 0.25, 0.97))
         return out
+    if st.get("kit") and J["p"].get("nosw", 0) > 0.5:
+        return []
     if st.get("sword") == "sickle":
         if chain:   # the held chain pulled taut between the two hands
             return [_sub(J["hilt0"], J["hab"], 0.12, 0.88)]
@@ -130,6 +134,20 @@ def shapes(f, kind, kw, JA, JB, a_id, b_id):
     att, vic = (JA, JB) if by == a_id else (JB, JA)
     st = sa if by == a_id else sb
     part = kw.get("part")
+    if kind in ("shieldhit", "armor"):
+        src = [(s[0], s[1]) for s in weapon_segs(att, st) if s[2]] or \
+              [(s[0], s[1]) for s in weapon_segs(att, st)]
+        # the point of the weapon does the hitting: its outer 35%
+        src = [_sub(a_, b_, 0.65, 1.0) for a_, b_ in src]
+        if kind == "armor":
+            return src, [(vic["sho"], vic["elf"]), (vic["sho"], vic["neck"])]
+        import ancient
+        (cx, cy), r = ancient.aspis_frame(vic)
+        ring = [(cx + r * math.cos(2 * math.pi * i / 16), cy + r * math.sin(2 * math.pi * i / 16))
+                for i in range(17)]
+        face = [(ring[i], ring[i + 1]) for i in range(16)] + [((cx - r * 0.6, cy), (cx + r * 0.6, cy)),
+                                                              ((cx, cy - r * 0.6), (cx, cy + r * 0.6))]
+        return src, face
     if kind == "decap":
         # the neck must be inside the cutting part of the blade, not under the
         # shaft or the very root of the blade
@@ -217,7 +235,7 @@ class Corrections:
         return 0.0, 0.0
 
 
-TOL = {"clash": 1.5, "lock": 2.0, "hit": 3.0, "decap": 2.0}
+TOL = {"clash": 1.5, "lock": 2.0, "hit": 3.0, "decap": 2.0, "shieldhit": 3.0, "armor": 3.0}
 LINKED = ("hitstop", "kill", "decap", "dmg", "scrape", "slowmo")
 
 
@@ -239,6 +257,8 @@ def solve_contacts(f, verbose=False):
         if k not in TOL or (k == "hit" and not kw.get("by")):
             continue
         if k == "decap" and not kw.get("by"):
+            continue
+        if k == "shieldhit" and not f.joints_raw(kw.get("on") or f.other(kw["by"]), t).get("aspis"):
             continue
         if kw.get("nosolve"):     # contact placed by construction (chain, thrown sword)
             continue
@@ -293,7 +313,7 @@ def _search(f, k, kw, t, a_id, b_id):
 def _search_r(f, k, kw, t, a_id, b_id, swr, dxr):
     cands = []
     whos = [a_id, b_id]
-    if k in ("hit", "decap"):
+    if k in ("hit", "decap", "shieldhit", "armor"):
         att = kw["by"]
         vic = b_id if att == a_id else a_id
         whos = [att, vic]
