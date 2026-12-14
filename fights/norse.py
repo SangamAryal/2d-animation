@@ -386,10 +386,28 @@ def draw_bearded_axe(c, J, style, alpha=1.0, flat=None):
     S = J["size"]
     butt, tip = J["hilt0"], J["tip"]
     dark = flat or "#171310"
+    if J["p"].get("haft", 0) > 0.5:      # the head was cut off: a splintered stick
+        end = _along(butt, tip, 0.55)
+        line(c, butt, end, stroke(col(dark, alpha), 6.6 * S))
+        line(c, butt, end, stroke(col(flat or style.get("wood", "#6e4a2a"), alpha), 3.8 * S))
+        sx, sy = J["sw_dir"]
+        for k, (a, b) in enumerate(((0, 6), (-3, 4), (3, 3))):
+            q = (end[0] + sx * b * S - sy * a * S, end[1] + sy * b * S + sx * a * S)
+            line(c, end, q, stroke(col(flat or "#e8cfa0", alpha), 1.6 * S))
+        line(c, butt, _along(butt, tip, 0.22), stroke(col(flat or "#3a2414", alpha), 5.2 * S))
+        return
     line(c, butt, tip, stroke(col(dark, alpha), 6.6 * S))
     line(c, butt, tip, stroke(col(flat or style.get("wood", "#6e4a2a"), alpha), 3.8 * S))
     sx, sy = J["sw_dir"]
     f = J["facing"]
+    _axe_head(c, tip, (sx, sy), f, S, style, alpha, flat)
+    # leather grip near the butt
+    line(c, butt, _along(butt, tip, 0.22), stroke(col(flat or "#3a2414", alpha), 5.2 * S))
+
+
+def _axe_head(c, tip, sdir, f, S, style, alpha=1.0, flat=None):
+    dark = flat or "#171310"
+    sx, sy = sdir
     nx, ny = sy * f, -sx * f            # the edge leads the swing
 
     def Q(a, n):    # a down the haft from the head's top, n toward the edge
@@ -415,8 +433,6 @@ def draw_bearded_axe(c, J, style, alpha=1.0, flat=None):
         for a in (14, 17):
             q = Q(a, 0)
             c.drawCircle(q[0], q[1], 3.2 * S, fill(col(style.get("wrap", "#2c2522"), alpha)))
-    # leather grip near the butt
-    line(c, butt, _along(butt, tip, 0.22), stroke(col(flat or "#3a2414", alpha), 5.2 * S))
 
 
 def draw_ninjato(c, J, style, alpha=1.0, flat=None, broken=0.0):
@@ -654,7 +670,14 @@ def snowfall(R, c, cx, z, par, alpha, n, seed):
 def draw_world(R, c, t, flat):
     """World-space scenery behind the fighters: the timber palisade the ninja
     runs up (its face at x = wall), drawn inside the camera transform."""
-    wall = R.f.scene.get("wall") if getattr(R.f, "scene", None) else None
+    sc = getattr(R.f, "scene", None) or {}
+    if sc.get("tower"):
+        draw_tower(c, sc["tower"], flat)
+    if sc.get("hut"):
+        draw_hut(c, sc["hut"], flat)
+    if sc.get("bank") and t >= sc["bank"].get("front_until", 1e9):
+        draw_bank(c, sc["bank"], flat, t)
+    wall = sc.get("wall")
     if wall is None:
         return
     Hh = R.f.scene.get("wall_h", 250)
@@ -853,7 +876,7 @@ def prepare(R):
             R.cues.append((vt, "smoke", dict(v=kw.get("v", 1.0))))
         elif k == "wallhit":
             J = f.joints(kw["by"], t)
-            wall = f.scene["wall"]
+            wall = kw.get("x", f.scene.get("wall"))
             y = kw.get("y") or J["tip"][1]
             R.wallhits.append((t, (wall, y), np.random.default_rng(int(t * 997) % 9973)))
             R.cues.append((vt, "wallchop", dict(v=kw.get("v", 1.0))))
@@ -972,3 +995,236 @@ def draw_front(R, c, t, flat):
             p2 = fill(col("#%02x%02x%02x" % (sh, min(255, sh + 4), min(255, sh + 10)), a))
             p2.setMaskFilter(_BLUR)
             c.drawCircle(x - rr * 0.1, y + rr * 0.05, rr * 0.85, p2)
+
+
+
+# ================================================================ village set (fight 11 v2)
+# fight dict scene keys:
+#   tower=dict(x, h)          a timber watchtower, platform top at y = h (stand: air=h)
+#   hut=dict(x0, x1, h)       a turf-roofed hut, flat snowy roof at y = h (stand: air=h)
+#   bank=dict(x, w, h)        a snowbank drawn in FRONT of the fighters (crash into it)
+# events:
+#   snowburst x, y, v, n, up      snow thrown up by a crash or a landing
+#   snowkick by, on, tf, blind    a foot sweeps snow into his face (blinded until tf+blind)
+#   axehead by, vx, vy, spin      the axe head is cut off and spins away, sticks in the snow
+#   wallhit ... x=                any timber (hut roof beam) can take an axe bite
+SNOW = "#f4f7fa"
+
+
+def draw_tower(c, kw, flat):
+    x, h = kw["x"], kw.get("h", 300)
+    w = kw.get("w", 120)
+    lo, hi = x - w / 2, x + w / 2
+    if flat:
+        c.drawRect(skia.Rect(lo, 0, hi, h + 150), fill(col(flat, 0.0)))
+        return
+    wood, dark = "#6b462b", "#4a3020"
+    for lx in (lo + 8, hi - 8):                      # legs, splayed slightly
+        line(c, (lx + (6 if lx < x else -6), h), (lx - (10 if lx < x else -10), 0), stroke(col(INK), 13))
+        line(c, (lx + (6 if lx < x else -6), h), (lx - (10 if lx < x else -10), 0), stroke(col(wood), 9))
+    for y0, y1 in ((20, h * 0.5), (h * 0.5, h - 12)):  # cross braces
+        line(c, (lo + 6, y0), (hi - 6, y1), stroke(col(dark), 5))
+        line(c, (hi - 6, y0), (lo + 6, y1), stroke(col(dark), 5))
+    # ladder on the near leg
+    for k in range(9):
+        yy = 18 + k * (h - 30) / 9
+        line(c, (hi - 22, yy), (hi + 4, yy), stroke(col(dark), 3))
+    # platform, rail, posts, peaked roof with snow
+    c.drawRect(skia.Rect(lo - 14, h - 12, hi + 14, h), fill(col(wood)))
+    c.drawRect(skia.Rect(lo - 14, h - 12, hi + 14, h), stroke(col(INK), 2))
+    c.drawRect(skia.Rect(lo - 14, h, hi + 14, h + 6), fill(col(SNOW)))
+    for px in (lo - 8, hi + 8):
+        line(c, (px, h), (px, h + 120), stroke(col(INK), 7))
+        line(c, (px, h), (px, h + 120), stroke(col(wood), 4))
+    line(c, (lo - 8, h + 40), (hi + 8, h + 40), stroke(col(dark), 5))
+    rf = skia.Path()
+    rf.moveTo(lo - 34, h + 116)
+    rf.lineTo(x, h + 170)
+    rf.lineTo(hi + 34, h + 116)
+    rf.close()
+    c.drawPath(rf, fill(col("#5a3a24")))
+    c.drawPath(rf, stroke(col(INK), 2))
+    sn = skia.Path()
+    sn.moveTo(lo - 34, h + 118)
+    sn.lineTo(x, h + 174)
+    sn.lineTo(hi + 34, h + 118)
+    sn.lineTo(hi + 20, h + 128)
+    sn.lineTo(x, h + 160)
+    sn.lineTo(lo - 20, h + 128)
+    sn.close()
+    c.drawPath(sn, fill(col(SNOW)))
+    # a horn hanging from the rail
+    c.drawCircle(hi - 10, h + 24, 5, fill(col("#e8dcc0")))
+
+
+def draw_hut(c, kw, flat):
+    x0, x1, h = kw["x0"], kw["x1"], kw.get("h", 180)
+    if flat:
+        c.drawRect(skia.Rect(x0, 0, x1, h), fill(col(flat, 0.0)))
+        return
+    eave = h - 34
+    # plank walls
+    c.drawRect(skia.Rect(x0, 0, x1, eave), fill(col("#7b5435")))
+    n = max(4, int((x1 - x0) / 26))
+    for k in range(1, n):
+        xx = x0 + k * (x1 - x0) / n
+        line(c, (xx, 2), (xx, eave - 2), stroke(col("#5c3c24"), 2))
+    c.drawRect(skia.Rect(x0, 0, x1, eave), stroke(col(INK), 2.4))
+    # door + a small window glowing warm
+    dx = x0 + (x1 - x0) * 0.62
+    c.drawRect(skia.Rect(dx - 22, 0, dx + 22, eave * 0.72), fill(col("#3d2716")))
+    c.drawRect(skia.Rect(dx - 22, 0, dx + 22, eave * 0.72), stroke(col(INK), 2))
+    wx = x0 + (x1 - x0) * 0.25
+    c.drawRect(skia.Rect(wx - 14, eave * 0.45, wx + 14, eave * 0.7), fill(col("#f2b34a")))
+    c.drawRect(skia.Rect(wx - 14, eave * 0.45, wx + 14, eave * 0.7), stroke(col(INK), 2))
+    # beam ends under the eaves (the axe bites the left one)
+    for bx_ in (x0 - 14, x1 + 4):
+        c.drawRect(skia.Rect(bx_, eave - 12, bx_ + 10, eave + 2), fill(col("#5a3a24")))
+        c.drawRect(skia.Rect(bx_, eave - 12, bx_ + 10, eave + 2), stroke(col(INK), 1.6))
+    # turf roof: sloped ends, flat snowy top you can stand on
+    rf = skia.Path()
+    rf.moveTo(x0 - 26, eave)
+    rf.lineTo(x0 + 18, h)
+    rf.lineTo(x1 - 18, h)
+    rf.lineTo(x1 + 26, eave)
+    rf.close()
+    c.drawPath(rf, fill(col("#55613a")))
+    c.drawPath(rf, stroke(col(INK), 2.2))
+    sn = skia.Path()
+    sn.moveTo(x0 - 20, eave + 6)
+    sn.lineTo(x0 + 18, h + 7)
+    sn.lineTo(x1 - 18, h + 7)
+    sn.lineTo(x1 + 20, eave + 6)
+    sn.lineTo(x1 + 4, eave + 14)
+    sn.lineTo(x0 - 4, eave + 14)
+    sn.close()
+    c.drawPath(sn, fill(col(SNOW)))
+    # chimney smoke stack
+    c.drawRect(skia.Rect(x1 - 60, h, x1 - 44, h + 26), fill(col("#4a4a4a")))
+
+
+def draw_bank(c, kw, flat, t=0.0, dents=()):
+    x, w, h = kw["x"], kw.get("w", 220), kw.get("h", 58)
+    p = skia.Path()
+    p.moveTo(x - w / 2, -6)
+    p.cubicTo(x - w * 0.35, h * 0.9, x - w * 0.1, h * 1.08, x + w * 0.05, h)
+    p.cubicTo(x + w * 0.25, h * 0.94, x + w * 0.4, h * 0.6, x + w / 2, -6)
+    p.close()
+    if flat:
+        c.drawPath(p, fill(col(flat)))
+        return
+    c.drawPath(p, fill(col(SNOW)))
+    c.drawPath(p, stroke(col("#b9c6d3"), 2.4))
+    sh = skia.Path()
+    sh.moveTo(x - w * 0.3, h * 0.35)
+    sh.quadTo(x, h * 0.55, x + w * 0.3, h * 0.3)
+    c.drawPath(sh, stroke(col("#d3dde7"), 3))
+
+
+def _snow_particles(kw, rng):
+    n = kw.get("n", 26)
+    up = kw.get("up", 1.0)
+    d = kw.get("dir", 0)
+    out = []
+    for i in range(n):
+        if d:
+            vx = d * rng.uniform(380, 820)
+            vy = rng.uniform(60, 300)
+        else:
+            vx = rng.uniform(-320, 320)
+            vy = rng.uniform(150, 560) * up
+        out.append((vx, vy, rng.uniform(3, 8), rng.uniform(0, 0.06)))
+    return out
+
+
+def prepare_village(R):
+    from render import video_time
+    f = R.f
+    R.snowfx, R.axeheads, R.blind = [], [], []
+    for t, k, kw in f.ev:
+        vt = video_time(R.frames, t)
+        rng = np.random.default_rng(int(t * 1000) % 9973 + 17)
+        if k == "snowburst":
+            R.snowfx.append((t, dict(kw), _snow_particles(kw, rng)))
+            R.cues.append((vt, "thud", dict(v=kw.get("v", 0.8) * 0.8)))
+            R.cues.append((vt, "skid", dict(v=kw.get("v", 0.8))))
+        elif k == "snowkick":
+            J = f.joints(kw["by"], t)
+            d = 1 if J["facing"] > 0 else -1
+            src = J.get("ftf", J["hip"])
+            k2 = dict(kw, x=src[0], y=max(8, src[1]), dir=d, n=kw.get("n", 34))
+            R.snowfx.append((t, k2, _snow_particles(k2, rng)))
+            R.cues.append((vt, "skid", dict(v=1.0)))
+            R.cues.append((video_time(R.frames, kw.get("tf", t + 0.15)), "dust", dict(v=0.6)))
+            R.blind.append((kw.get("tf", t + 0.15), kw.get("tf", t + 0.15) + kw.get("blind", 1.4),
+                            kw.get("on") or f.other(kw["by"])))
+        elif k == "axehead":
+            J = f.joints(kw["by"], t)
+            S = J["size"]
+            R.axeheads.append(dict(t0=t, p=J["tip"], d=J["sw_dir"], f=J["facing"], S=S,
+                                   vx=kw.get("vx", 300), vy=kw.get("vy", 420),
+                                   spin=kw.get("spin", 900), style=f.tracks[kw["by"]][1],
+                                   land=None))
+            R.cues.append((vt, "kunaiclink", dict(v=1.0)))
+            R.cues.append((vt, "wallchop", dict(v=0.7)))
+    for ah in R.axeheads:     # where it lands: solve the ballistic fall once
+        vy, y0 = ah["vy"], ah["p"][1]
+        tl = (vy + math.sqrt(vy * vy + 2 * G_K * max(0, y0 - 14))) / G_K
+        ah["tl"] = tl
+        R.cues.append((video_time(R.frames, ah["t0"] + tl), "kunaidrop", dict(v=1.0)))
+
+
+def _rot(d, a):
+    ca, sa = math.cos(a), math.sin(a)
+    return (d[0] * ca - d[1] * sa, d[0] * sa + d[1] * ca)
+
+
+def draw_front_village(R, c, t, flat):
+    sc = getattr(R.f, "scene", None) or {}
+    # flying / stuck axe head
+    for ah in getattr(R, "axeheads", []):
+        s = t - ah["t0"]
+        if s < 0:
+            continue
+        s2 = min(s, ah["tl"])
+        p = (ah["p"][0] + ah["vx"] * s2, ah["p"][1] + ah["vy"] * s2 - 0.5 * G_K * s2 * s2)
+        a = math.radians(ah["spin"]) * s2 * (-ah["f"])
+        d = _rot(ah["d"], a)
+        if s < ah["tl"] and not flat:
+            line(c, p, (p[0] - ah["vx"] * 0.04, p[1] - (ah["vy"] - G_K * s2) * 0.04),
+                 stroke(col("#ffffff", 0.45), 3))
+        _axe_head(c, p, d, ah["f"], ah["S"], ah["style"], 1.0, flat)
+    if sc.get("bank") and t < sc["bank"].get("front_until", 1e9):
+        draw_bank(c, sc["bank"], flat, t)
+    # snow sprays
+    for t0, kw, parts in getattr(R, "snowfx", []):
+        s = t - t0
+        if not (0 <= s < 1.3) or flat:
+            continue
+        x0, y0 = kw["x"], kw.get("y", 10)
+        g = 900 if not kw.get("dir") else 700
+        for vx, vy, r, dl in parts:
+            ss = s - dl
+            if ss <= 0:
+                continue
+            q = (x0 + vx * ss, y0 + vy * ss - 0.5 * g * ss * ss)
+            if q[1] < 0:
+                continue
+            c.drawCircle(q[0], q[1], r * (1 + ss), fill(col(SNOW, max(0.0, 0.95 - ss / 1.2))))
+        if s < 0.7:
+            pf = fill(col("#ffffff", 0.45 * (1 - s / 0.7)))
+            pf.setMaskFilter(_BLUR)
+            c.drawCircle(x0 + kw.get("dir", 0) * 60 * s, y0 + 20 + 60 * s, 40 + 120 * s, pf)
+    # snow plastered on a blinded face
+    for b0, b1, who in getattr(R, "blind", []):
+        if not (b0 <= t < b1) or flat:
+            continue
+        J = R.f.joints(who, t)
+        if J["p"].get("headless", 0) > 0.5:
+            continue
+        a = min(1, (t - b0) / 0.08, (b1 - t) / 0.4)
+        ux, uy, rx, ry = _head_axes(J)
+        Rh = R_HEAD * J["size"] * R.f.tracks[who][1].get("head", 1.0)
+        for (u, v_, rr) in ((0.55, 0.15, 0.42), (0.85, -0.2, 0.32), (0.3, -0.35, 0.3), (0.95, 0.35, 0.26)):
+            q = (J["head"][0] + rx * u * Rh + ux * v_ * Rh, J["head"][1] + ry * u * Rh + uy * v_ * Rh)
+            c.drawCircle(q[0], q[1], rr * Rh, fill(col(SNOW, 0.95 * a)))

@@ -67,6 +67,8 @@ def weapon_segs(J, st):
         return []
     if st.get("sword") == "scythe":
         return [(J["hilt0"], J["tip"], False), (J["tip"], J["blade_end"], True)]
+    if J["p"].get("haft", 0) > 0.5:      # axe head cut off: a blunt stick
+        return [_sub(J["hilt0"], J["tip"], 0.0, 0.55) + (False,)]
     return [(J["guard"], J["tip"], True)]
 
 

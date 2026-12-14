@@ -25,7 +25,7 @@ from draw import scythe_points  # noqa: E402
 
 FPS = 60
 FONT_DIR = "/usr/share/fonts/opentype/inter/"
-FIGHTS = {"fjord": "choreo_fjord", "fjordlook": "choreo_fjord_look", "arena": "choreo_arena", "arenalook": "choreo_arena_look", "cliff": "choreo_cliff", "ambush": "choreo_ambush", "spear": "choreo_spear", "patience": "choreo", "power": "choreo_power", "fire": "choreo_fire", "time": "choreo_time", "knight": "choreo_knight", "knightwin": "choreo_knight_win", "scythe": "choreo_scythe", "chain": "choreo_chain", "chain2": "choreo_chain2"}
+FIGHTS = {"fjord": "choreo_fjord", "fjord2": "choreo_fjord2", "fjordlook": "choreo_fjord_look", "arena": "choreo_arena", "arenalook": "choreo_arena_look", "cliff": "choreo_cliff", "ambush": "choreo_ambush", "spear": "choreo_spear", "patience": "choreo", "power": "choreo_power", "fire": "choreo_fire", "time": "choreo_time", "knight": "choreo_knight", "knightwin": "choreo_knight_win", "scythe": "choreo_scythe", "chain": "choreo_chain", "chain2": "choreo_chain2"}
 
 
 def typeface(weight="ExtraBold"):
@@ -447,7 +447,7 @@ class Renderer:
             elif k == "cam":
                 self.camev.append((vt, video_time(self.frames, kw["until"]), kw))
             elif k == "winner":
-                self.win = (vt, kw["name"], kw.get("color", "#d8323c"))
+                self.win = (vt, kw["name"], kw.get("color", "#d8323c"), kw.get("fade", 0))
             elif k == "banner":
                 self.banners.append((vt, kw["text"]))
             elif k == "frame":
@@ -487,6 +487,7 @@ class Renderer:
         if f.scene:
             import norse
             norse.prepare(self)
+            norse.prepare_village(self)
         self.auto_swooshes()
 
     def add_wound(self, vt, who, B, pt, seed, limb=None):
@@ -1816,6 +1817,7 @@ class Renderer:
         if f.scene:
             import norse
             norse.draw_front(self, c, t, flat)
+            norse.draw_front_village(self, c, t, flat)
         if sg <= 0:
             powers.draw_front(self, c, t, vt, flat)
         c.restore()
@@ -1895,7 +1897,21 @@ class Renderer:
                 y = self.gy - 0.30 * H
                 self.text_center(c, text, y + 6 * s, font, "#1b1714", a * 0.6)
                 self.text_center(c, text, y, font, "#ffcf3a", a)
-        if self.win and vt >= self.win[0]:
+        if self.win and vt >= self.win[0] and self.win[3]:
+            # clean reveal: a slow fade and a short rise, a thin rule under it
+            u = min(1, (vt - self.win[0]) / self.win[3])
+            a = u * u * (3 - 2 * u)
+            font = skia.Font(typeface("ExtraBold"), 92 * s)
+            y = 0.30 * H + (1 - a) * 26 * s
+            for ox, oy in ((-4, 0), (4, 0), (0, -4), (0, 6)):
+                c.save()
+                c.translate(ox * s, oy * s)
+                self.text_center(c, self.win[1], y, font, "#141824", a * 0.85)
+                c.restore()
+            self.text_center(c, self.win[1], y, font, self.win[2], a)
+            wl = 230 * s * a
+            c.drawRect(skia.Rect(W / 2 - wl, y + 26 * s, W / 2 + wl, y + 31 * s), fill(col(self.win[2], a * 0.9)))
+        elif self.win and vt >= self.win[0]:
             a = min(1, (vt - self.win[0]) / 0.3)
             sc = 1 + 0.4 * max(0, 1 - (vt - self.win[0]) / 0.15)
             font = skia.Font(typeface("ExtraBold"), 80 * s * sc)
