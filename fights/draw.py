@@ -213,6 +213,9 @@ def draw_fighter(c, J, style, alpha=1.0, flat=None, tails=None):
         if (acx - J["hip"][0]) * J["facing"] < -6 * S:
             aspis_behind = True       # swung behind him: drawn behind the body
             ancient.draw_aspis(c, J, style, alpha, flat)
+    if kit == "ninja":
+        import norse
+        norse.back_sheath(c, J, style, alpha, flat)
     if kit and not flat:
         ancient.outline_limbs(c, J, ("sho", "elb", "hab"), style, W, alpha)
         ancient.outline_limbs(c, J, ("hip", "knb", "ftb"), style, W, alpha)
@@ -223,6 +226,9 @@ def draw_fighter(c, J, style, alpha=1.0, flat=None, tails=None):
         polyline(c, [J["hip"], J["knb"], J["ftb"]], ol)
     limb(c, J, ("sho", "elb", "hab"), pb)
     limb(c, J, ("hip", "knb", "ftb"), pb)
+    if kit == "viking":
+        import norse
+        norse.back_arm_gear(c, J, style, alpha, flat)
     if kit:
         ancient.leg_gear(c, J, "b", style, alpha, flat)
         if kit == "hoplite":
@@ -281,7 +287,7 @@ def draw_fighter(c, J, style, alpha=1.0, flat=None, tails=None):
     ux *= J["facing"]
     rx, ry = d(a + 90)
     rx *= J["facing"]
-    if style.get("band"):
+    if style.get("band") and kit != "ninja":
         cx, cy = hx + ux * 3 * S, hy + uy * 3 * S
         line(c, (cx - rx * R, cy - ry * R), (cx + rx * R, cy + ry * R),
              stroke(col(flat or style["band"], alpha), 4.5 * S, skia.Paint.kButt_Cap))
@@ -347,8 +353,15 @@ def draw_fighter(c, J, style, alpha=1.0, flat=None, tails=None):
         ancient.draw_polearm(c, J, style, alpha, flat)
     elif style.get("sword") == "spear":
         draw_spear(c, J, style, alpha, flat, p.get("broken", 0))
+    elif style.get("sword") == "axe" and style.get("axe_kind") == "bearded":
+        import norse
+        norse.draw_bearded_axe(c, J, style, alpha, flat)
     elif style.get("sword") == "axe":
         draw_axe(c, J, style, alpha, flat)
+    elif style.get("sword") == "ninjato":
+        if p["sheath"] < 0.5:
+            import norse
+            norse.draw_ninjato(c, J, style, alpha, flat, p.get("broken", 0))
     elif p["sheath"] < 0.5 and not style.get("unarmed"):
         draw_sword(c, J, flat or style["steel"], flat or "#222222", alpha,
                    p.get("broken", 0), style.get("sword", "katana"))

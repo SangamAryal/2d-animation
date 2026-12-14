@@ -104,6 +104,9 @@ def outline_limbs(c, J, keys, style, W, alpha=1.0):
 # ================================================================ legs
 def leg_gear(c, J, side, style, alpha=1.0, flat=None):
     kit = style.get("kit")
+    if kit in ("ninja", "viking"):
+        import norse
+        return norse.leg_gear(c, J, side, style, alpha, flat)
     S = J["size"]
     W = style.get("limb", 8.5) * S
     kn, ft = J["kn" + side], J["ft" + side]
@@ -136,6 +139,9 @@ def leg_gear(c, J, side, style, alpha=1.0, flat=None):
 # ================================================================ torso
 def torso_gear(c, J, style, alpha=1.0, flat=None):
     kit = style.get("kit")
+    if kit in ("ninja", "viking"):
+        import norse
+        return norse.torso_gear(c, J, style, alpha, flat)
     if kit == "retiarius":
         _retiarius_hips(c, J, style, alpha, flat)
     elif kit == "hoplite":
@@ -222,6 +228,9 @@ def scabbard_xiphos(c, J, style, alpha=1.0, flat=None):
 # ================================================================ heads
 def head_gear(c, J, style, alpha=1.0, flat=None):
     kit = style.get("kit")
+    if kit in ("ninja", "viking"):
+        import norse
+        return norse.head_gear(c, J, style, alpha, flat)
     hx, hy = J["head"]
     S = J["size"]
     R = R_HEAD * S * style.get("head", 1.0)
@@ -331,6 +340,9 @@ def corinthian(c, P, R, S, style, alpha=1.0, flat=None):
 # ================================================================ arms
 def arm_gear(c, J, style, alpha=1.0, flat=None):
     """After the front arm: the retiarius' manica and galerus."""
+    if style.get("kit") in ("ninja", "viking"):
+        import norse
+        return norse.arm_gear(c, J, style, alpha, flat)
     if style.get("kit") != "retiarius":
         return
     S = J["size"]
@@ -389,6 +401,11 @@ def draw_aspis(c, J, style, alpha=1.0, flat=None, center=None, tilt=0.0, squash=
     c.scale(squash, 1.0)
     if flat:
         c.drawCircle(0, 0, R, fill(col(flat, alpha)))
+        c.restore()
+        return
+    if style.get("shield_paint") == "viking":
+        import norse
+        norse.draw_round(c, R, S, style, alpha)
         c.restore()
         return
     face = skia.Paint(AntiAlias=True)

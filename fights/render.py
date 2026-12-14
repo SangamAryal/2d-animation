@@ -25,7 +25,7 @@ from draw import scythe_points  # noqa: E402
 
 FPS = 60
 FONT_DIR = "/usr/share/fonts/opentype/inter/"
-FIGHTS = {"arena": "choreo_arena", "arenalook": "choreo_arena_look", "cliff": "choreo_cliff", "ambush": "choreo_ambush", "spear": "choreo_spear", "patience": "choreo", "power": "choreo_power", "fire": "choreo_fire", "time": "choreo_time", "knight": "choreo_knight", "knightwin": "choreo_knight_win", "scythe": "choreo_scythe", "chain": "choreo_chain", "chain2": "choreo_chain2"}
+FIGHTS = {"fjord": "choreo_fjord", "fjordlook": "choreo_fjord_look", "arena": "choreo_arena", "arenalook": "choreo_arena_look", "cliff": "choreo_cliff", "ambush": "choreo_ambush", "spear": "choreo_spear", "patience": "choreo", "power": "choreo_power", "fire": "choreo_fire", "time": "choreo_time", "knight": "choreo_knight", "knightwin": "choreo_knight_win", "scythe": "choreo_scythe", "chain": "choreo_chain", "chain2": "choreo_chain2"}
 
 
 def typeface(weight="ExtraBold"):
@@ -148,6 +148,7 @@ class Fight:
         self.hp = d.get("hp", []) if d.get("show_hp") else []
         self.theme = d.get("theme", "day")
         self.terrain = d.get("terrain")     # cliff edge, tree, boulder (terrain.py)
+        self.scene = d.get("scene") or {}   # norse.py: palisade wall the ninja runs up
         self.springy = d.get("springy", False)
         self.red_hits = d.get("red_hits", False)   # dark red impact frames on cuts
         self.fluid = d.get("fluid", False)
@@ -819,6 +820,9 @@ class Renderer:
         if self.f.theme == "arena":
             import ancient
             return ancient.background_arena(self, c, cx, z, dark)
+        if self.f.theme == "fjord":
+            import norse
+            return norse.background_fjord(self, c, cx, z, dark)
         W, H, gy = self.W, self.H, self.gy
         sky = skia.Paint()
         sky.setShader(skia.GradientShader.MakeLinear(
@@ -1144,9 +1148,16 @@ class Renderer:
                     if p.get(key, 0) < 0.5:
                         draw_sword(c, chain.sword_view(J, second), flat or style["steel"],
                                    flat or "#222222", 1.0, 0, "katana")
+            elif style.get("sword") == "axe" and style.get("axe_kind") == "bearded":
+                import norse
+                norse.draw_bearded_axe(c, J, style, 1.0, flat)
             elif style.get("sword") == "axe":
                 from draw import draw_axe
                 draw_axe(c, J, style, 1.0, flat)
+            elif style.get("sword") == "ninjato":
+                import norse
+                if p["sheath"] < 0.5 and p.get("nosw", 0) < 0.5:
+                    norse.draw_ninjato(c, J, style, 1.0, flat, p.get("broken", 0))
             elif style.get("sword") != "spear" and p["sheath"] < 0.5:
                 draw_sword(c, J, flat or style["steel"], flat or "#222222", 1.0,
                            0, style.get("sword", "katana"))
@@ -1639,6 +1650,7 @@ class Renderer:
         f = self.f
         t = self.frames[i]
         vt = i / FPS
+        self._vt = vt
         real_vt = vt
         fr = self.frozen(vt)
         if fr:
@@ -1709,6 +1721,9 @@ class Renderer:
             import terrain
             terrain.ground_mask(self, c, t, flat)
             terrain.draw_props(self, c, t, flat)
+        if f.scene:
+            import norse
+            norse.draw_world(self, c, t, flat)
         if self.impact_pt is not None:
             self.radial(c, self.impact_pt, flat, i)
         if not flat:
