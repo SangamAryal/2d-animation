@@ -457,7 +457,7 @@ def draw_ninjato(c, J, style, alpha=1.0, flat=None, broken=0.0):
     c.restore()
 
 
-def draw_kunai(c, p0, ux, uy, S, alpha=1.0, flat=None, L=24):
+def draw_kunai(c, p0, ux, uy, S, alpha=1.0, flat=None, L=30):
     """Kunai lying from p0 (ring end) along (ux, uy)."""
     nx, ny = -uy, ux
     tip = (p0[0] + ux * L * S, p0[1] + uy * L * S)
@@ -701,3 +701,274 @@ def draw_world(R, c, t, flat):
     c.scale(1, -1)
     draw_round(c, 26, 0.8, dict(paint=("#e0b33a", "#202020")), 1.0)
     c.restore()
+
+
+# ================================================================ effects
+# events (fight dict):
+#   kunai  who, tf, at= shield|torso|thigh|arm|wall|ground|deflect, on=, u=, off=(a, b),
+#          hand=haf|hab, src=(x, y) (thrown from inside the smoke), until= (pulled out),
+#          bounce=(vx, vy) for deflect
+#   smoke  x, y, r, dur, n           a smoke-bomb cloud (drawn in front of the fighters)
+#   wallhit by=                      the axe bites the palisade: gash + splinters
+#   rage   who=                      berserk: red eye glow, steaming breath
+G_K = 900.0
+
+
+def _seg_frame(J, part):
+    return {"torso": ("hip", "neck"), "thigh": ("hip", "knf"), "arm": ("sho", "elf"),
+            "thighb": ("hip", "knb"), "armb": ("sho", "elb")}[part]
+
+
+def _along_t(a, b, u):
+    return (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u)
+
+
+class Kunai:
+    def __init__(self, R, t0, kw, seed):
+        from render import video_time
+        f = R.f
+        self._f = f
+        self.kw = kw
+        self.t0, self.tf = t0, kw["tf"]
+        self.at = kw.get("at", "torso")
+        self.on = kw.get("on") or (f.other(kw["who"]) if kw.get("who") else None)
+        self.until = kw.get("until", 1e9)
+        self.S = 0.94
+        if kw.get("src") is not None:
+            self.p0 = kw["src"]
+        else:
+            J = f.joints(kw["who"], t0)
+            self.p0 = J[kw.get("hand", "hab")]
+        self.p1, self.attach = self._target(f)
+        dx, dy = self.p1[0] - self.p0[0], self.p1[1] - self.p0[1]
+        L = max(1e-6, math.hypot(dx, dy))
+        self.dir = (dx / L, dy / L)
+        self.rng = np.random.default_rng(seed)
+        self.vt_hit = video_time(R.frames, self.tf)
+        # after a deflect or a pull-out: a short ballistic fall to the snow
+        self.fall = None
+        if self.at == "deflect":
+            vx, vy = kw.get("bounce", (-self.dir[0] * 120, 260))
+            self.fall = (self.tf, self.p1, vx, vy)
+        elif self.until < 1e8:
+            p, d = self.pose(self.until - 1e-4)
+            self.fall = (self.until, p, kw.get("toss", (90, 180))[0], kw.get("toss", (90, 180))[1])
+
+    def _target(self, f):
+        kw, at = self.kw, self.at
+        if at == "wall":
+            return kw["pt"], ("world", kw["pt"])
+        if at == "ground":
+            return (kw["x"], 2.0), ("world", (kw["x"], 2.0))
+        if at == "deflect" and kw.get("pt") is not None:
+            return kw["pt"], None
+        J = f.joints(self.on, self.tf)
+        if at in ("shield", "deflect"):
+            import ancient
+            (cx, cy), r = ancient.aspis_frame(J)
+            a, b = kw.get("off", (0.3, 0.2))
+            p = (cx + a * r * J["facing"], cy + b * r)
+            return p, ("shield", (a, b), J["facing"])
+        a_, b_ = _seg_frame(J, at)
+        p = _along_t(J[a_], J[b_], kw.get("u", 0.6))
+        return p, ("seg", (a_, b_, kw.get("u", 0.6)), J["facing"])
+
+    def _anchor(self, f, t):
+        kind = self.attach[0]
+        if kind == "world":
+            return self.attach[1], 1.0
+        J = f.joints(self.on, t)
+        if kind == "shield":
+            import ancient
+            (cx, cy), r = ancient.aspis_frame(J)
+            a, b = self.attach[1]
+            return (cx + a * r * J["facing"], cy + b * r), J["facing"] * self.attach[2]
+        a_, b_, u = self.attach[1]
+        return _along_t(J[a_], J[b_], u), J["facing"] * self.attach[2]
+
+    def pose(self, t):
+        """(ring-end point, direction) of the kunai at story time t, or None."""
+        f = self._f
+        if t < self.t0:
+            return None
+        if t < self.tf:
+            u = (t - self.t0) / max(1e-6, self.tf - self.t0)
+            sag = 18 * 4 * u * (1 - u)
+            p = (self.p0[0] + (self.p1[0] - self.p0[0]) * u, self.p0[1] + (self.p1[1] - self.p0[1]) * u - sag)
+            tip = (p[0] - self.dir[0] * 26 * self.S, p[1] - self.dir[1] * 26 * self.S)
+            return tip, self.dir
+        if self.fall and t >= self.fall[0]:
+            t1, p, vx, vy = self.fall
+            s = t - t1
+            T_land = (vy + math.sqrt(vy * vy + 2 * G_K * max(0.0, p[1] - 3))) / G_K
+            s = min(s, T_land)
+            q = (p[0] + vx * s, max(3.0, p[1] + vy * s - 0.5 * G_K * s * s))
+            spin = math.radians(900 * s) if s < T_land else math.radians(900 * T_land)
+            if s >= T_land:
+                return (q[0] - 12 * self.S, 3.0), (1.0, -0.05)
+            ux, uy = math.cos(spin), math.sin(spin)
+            return (q[0] - ux * 12 * self.S, q[1] - uy * 12 * self.S), (ux, uy)
+        if self.attach is None:
+            return None
+        anc, fs = self._anchor(f, t)
+        d = (self.dir[0] * fs, self.dir[1]) if self.attach[0] != "world" else self.dir
+        bury = 9 * self.S
+        L = 30 * self.S
+        return (anc[0] - d[0] * (L - bury), anc[1] - d[1] * (L - bury)), d
+
+
+def prepare(R):
+    from render import video_time
+    f = R.f
+    R.kunais, R.smokes, R.wallhits, R.rage = [], [], [], {}
+    for t, k, kw in f.ev:
+        vt = video_time(R.frames, t)
+        seed = 9000 + len(R.kunais) * 7 + int(t * 100)
+        if k == "kunai":
+            ku = Kunai(R, t, kw, seed)
+            R.kunais.append(ku)
+            R.cues.append((vt, "kunaithrow", dict(v=kw.get("v", 0.9))))
+            vh = ku.vt_hit
+            if ku.at in ("shield", "wall"):
+                R.cues.append((vh, "kunaithunk", dict(v=1.0)))
+                R.fx.append((vh, "clash", dict(pt=ku.p1, seed=seed, v=0.45)))
+            elif ku.at == "deflect":
+                R.cues.append((vh, "kunaiclink", dict(v=1.0)))
+                R.fx.append((vh, "clash", dict(pt=ku.p1, seed=seed, v=0.6)))
+            elif ku.at == "ground":
+                R.cues.append((vh, "kunaidrop", dict(v=1.0)))
+            else:
+                R.cues.append((vh, "kunaiflesh", dict(v=1.0)))
+                B = f.joints(ku.on, ku.tf)
+                dirx = 1.0 if ku.dir[0] > 0 else -1.0
+                lim = ku.attach[1] if ku.at != "torso" else None
+                R.add_wound(vh, ku.on, B, ku.p1, seed, lim)
+                R.blood.append((vh, ku.p1, dirx, kw.get("blood", 8), seed))
+            if ku.fall and ku.at != "deflect":
+                tl = ku.fall[0] + 0.45
+                R.cues.append((video_time(R.frames, ku.fall[0]), "kunaiflesh" if ku.at not in ("shield", "wall") else "kunaidrop", dict(v=0.6)))
+                R.cues.append((video_time(R.frames, tl), "kunaidrop", dict(v=0.5)))
+        elif k == "smoke":
+            R.smokes.append((t, kw, _smoke_puffs(t, kw, np.random.default_rng(int(t * 1000) % 9973))))
+            R.cues.append((vt, "smoke", dict(v=kw.get("v", 1.0))))
+        elif k == "wallhit":
+            J = f.joints(kw["by"], t)
+            wall = f.scene["wall"]
+            y = kw.get("y") or J["tip"][1]
+            R.wallhits.append((t, (wall, y), np.random.default_rng(int(t * 997) % 9973)))
+            R.cues.append((vt, "wallchop", dict(v=kw.get("v", 1.0))))
+            R.fx.append((vt, "radial", dict(pt=(wall + 4, y), seed=seed)))
+        elif k == "rage":
+            R.rage[kw["who"]] = t
+
+
+_BLUR = skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle, 6.0)
+
+
+def _smoke_puffs(t0, kw, rng):
+    n = kw.get("n", 22)
+    r = kw.get("r", 140)
+    out = []
+    for i in range(n):
+        a = rng.uniform(0, 2 * math.pi)
+        d = r * math.sqrt(rng.uniform(0, 1)) * 0.8
+        out.append(dict(dx=math.cos(a) * d * 1.0, dy=abs(math.sin(a)) * d * 0.8 + rng.uniform(0, r * 0.25),
+                        rr=rng.uniform(0.32, 0.55) * r, delay=rng.uniform(0, 0.12),
+                        vx=math.cos(a) * rng.uniform(8, 30), vy=rng.uniform(4, 20),
+                        sh=rng.uniform(0.86, 1.0)))
+    return out
+
+
+def draw_front(R, c, t, flat):
+    f = R.f
+    # stuck / flying kunai
+    for ku in getattr(R, "kunais", []):
+        P = ku.pose(t)
+        if P is None:
+            continue
+        (p, d) = P
+        if t < ku.tf and not flat:      # speed streak behind the flying kunai
+            line(c, p, (p[0] - d[0] * 70, p[1] - d[1] * 70), stroke(col("#ffffff", 0.55), 2.2))
+        draw_kunai(c, p, d[0], d[1], ku.S, 1.0, flat)
+    # wall gashes + splinters
+    for t0, (wx, wy), rng in getattr(R, "wallhits", []):
+        if t < t0:
+            continue
+        s = t - t0
+        if not flat:
+            p = skia.Path()
+            p.moveTo(wx, wy + 9)
+            p.lineTo(wx - 20, wy + 2)
+            p.lineTo(wx, wy - 7)
+            p.close()
+            c.drawPath(p, fill(col("#2a1a10")))
+            c.drawPath(p, stroke(col("#e8cfa0", 0.8), 1.4))
+        if s < 1.0:
+            r2 = np.random.default_rng(int(t0 * 991) % 9973)
+            for i in range(11):
+                vx, vy = r2.uniform(60, 330), r2.uniform(-40, 320)
+                q = (wx + vx * s, wy + vy * s - 0.5 * 1300 * s * s)
+                if q[1] < 0:
+                    continue
+                a = r2.uniform(0, 6.28) + s * r2.uniform(-12, 12)
+                L = r2.uniform(5, 12)
+                line(c, q, (q[0] + math.cos(a) * L, q[1] + math.sin(a) * L),
+                     stroke(col(flat or "#c9a06a", max(0.0, 1 - s)), r2.uniform(2, 3.4)))
+    # berserk eye glow + breath steam
+    for who, tr0 in getattr(R, "rage", {}).items():
+        if t < tr0 or flat:
+            continue
+        J = f.joints(who, t)
+        if J["p"].get("headless", 0) > 0.5:
+            continue
+        ux, uy, rx, ry = _head_axes(J)
+        Rh = R_HEAD * J["size"] * f.tracks[who][1].get("head", 1.0)
+        e = (J["head"][0] + rx * 0.6 * Rh + ux * 0.12 * Rh, J["head"][1] + ry * 0.6 * Rh + uy * 0.12 * Rh)
+        k = min(1.0, (t - tr0) / 0.3)
+        c.drawCircle(e[0], e[1], 6.5 * k, fill(col("#ff3020", 0.28)))
+        c.drawCircle(e[0], e[1], 2.2, fill(col("#ff4a30", k)))
+    for who in f.ids:
+        st = f.tracks[who][1]
+        if st.get("kit") != "viking" or flat:
+            continue
+        J = f.joints(who, t)
+        if J["p"].get("headless", 0) > 0.5 or J["p"].get("hidden"):
+            continue
+        ux, uy, rx, ry = _head_axes(J)
+        Rh = R_HEAD * J["size"] * st.get("head", 1.0)
+        m = (J["head"][0] + rx * 1.1 * Rh - ux * 0.35 * Rh, J["head"][1] + ry * 1.1 * Rh - uy * 0.35 * Rh)
+        ph = (t % 1.6) / 1.6
+        if ph < 0.45:
+            u = ph / 0.45
+            for j in range(3):
+                q = (m[0] + rx * (6 + 18 * u + j * 5), m[1] + ry * (6 + 18 * u + j * 5) + 8 * u)
+                c.drawCircle(q[0], q[1], 3 + 6 * u + j, fill(col("#ffffff", 0.32 * (1 - u))))
+    # smoke clouds, in front of everything
+    for t0, kw, puffs in getattr(R, "smokes", []):
+        dur = kw.get("dur", 3.0)
+        if not (t0 <= t < t0 + dur):
+            continue
+        s = t - t0
+        fade_ = min(1.0, (t0 + dur - t) / (0.35 * dur))
+        cx, cy = kw["x"], kw.get("y", 50)
+        if s < 0.12 and not flat:   # the burst flash
+            c.drawCircle(cx, cy, 40 + 300 * s, fill(col("#ffffff", 0.7 * (1 - s / 0.12))))
+        for pf in puffs:
+            ss = s - pf["delay"]
+            if ss <= 0:
+                continue
+            g = 1 - math.exp(-ss * 9)
+            rr = pf["rr"] * (0.25 + 0.75 * g) * (1 + 0.08 * ss)
+            x = cx + pf["dx"] * g + pf["vx"] * ss
+            y = cy + pf["dy"] * g + pf["vy"] * ss
+            a = kw.get("alpha", 0.8) * fade_
+            if flat:
+                c.drawCircle(x, y, rr, fill(col(flat, a * 0.5)))
+                continue
+            p1 = fill(col("#a7afba", a * 0.8))
+            p1.setMaskFilter(_BLUR)
+            c.drawCircle(x, y - rr * 0.12, rr, p1)
+            sh = int(215 * pf["sh"])
+            p2 = fill(col("#%02x%02x%02x" % (sh, min(255, sh + 4), min(255, sh + 10)), a))
+            p2.setMaskFilter(_BLUR)
+            c.drawCircle(x - rr * 0.1, y + rr * 0.05, rr * 0.85, p2)

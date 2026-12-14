@@ -576,6 +576,44 @@ def edit_kit(put, rng, t0, kind, kw):
         for k_ in range(3):
             put(t0 + 0.09 * k_, pitch(sample(f"mining_{k_ % 2}"), 1.6 + 0.2 * k_), 0.25 * v)
         return True
+    # ---- fight 11 (ninja vs viking)
+    if kind == "kunaithrow":
+        put(t0 - 0.02, pitch(pick(rng, SWISH), 1.7 * r), 0.55 * v)
+        put(t0, fade(pitch(sample("fast_whoosh"), 1.8 * r), 0, 0.05, 0.25), 0.35 * v)
+        return True
+    if kind == "kunaithunk":     # into the wooden shield or the palisade
+        put(t0, pitch(pick(rng, ["shield_knock_1", "shield_knock_2", "shield_knock_3"]), 1.35 * r), 0.85 * v)
+        put(t0, pitch(sample("metal_click"), 1.2 * r), 0.5 * v)
+        put(t0, pitch(sample(f"blunt_{rng.integers(1, 5)}"), 1.2 * r), 0.4 * v)
+        return True
+    if kind == "kunaiflesh":
+        put(t0, pitch(sample(f"cut_flesh_{rng.integers(1, 4)}"), 1.15 * r), 0.8 * v)
+        put(t0, pitch(pick(rng, PUNCH), 1.4 * r), 0.35 * v)
+        return True
+    if kind == "kunaiclink":
+        put(t0, pitch(pick(rng, METAL), 1.5 * r), 0.7 * v)
+        put(t0, pitch(pick(rng, RINGS), 1.6 * r), 0.35 * v)
+        return True
+    if kind == "kunaidrop":
+        put(t0, pitch(sample("metal_click"), 0.9 * r), 0.35 * v)
+        return True
+    if kind == "smoke":
+        n = int(1.4 * SR)
+        tt = np.arange(n) / SR
+        put(t0, lp(rng.standard_normal(n), 900) * np.exp(-3.0 * tt) * 1.6 * v)
+        put(t0, hp(rng.standard_normal(n), 2500) * np.exp(-5.0 * tt) * 0.35 * v)
+        put(t0, pitch(sample("soft_heavy"), 1.1), 0.6 * v)
+        put(t0, pitch(sample("vine_boom"), 1.3), 0.35 * v)
+        return True
+    if kind == "wallchop":
+        put(t0, pitch(sample("shield_knock_2"), 0.75 * r), 1.0 * v)
+        put(t0, pitch(sample("bonebreak"), 0.8), 0.7 * v)
+        put(t0, pitch(sample(f"blunt_{rng.integers(1, 5)}"), 0.7 * r), 0.8 * v)
+        put(t0, pitch(pick(rng, PUNCH), 0.7), 0.6 * v)
+        return True
+    if kind == "laugh":
+        put(t0, pitch(sample("vine_boom"), 1.6), 0.25 * v)
+        return True
     if kind == "roar":
         put(t0, fade(pitch(sample("dark_riser"), 1.0), 0.05, 0.3), 0.5 * v)
         put(t0, pitch(sample("vine_boom"), 0.8), 0.5 * v)

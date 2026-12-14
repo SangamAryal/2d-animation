@@ -142,6 +142,8 @@ class LooseSword:
         self.bl = st.get("blade", 72)
         self.S = st.get("size", 1.0)
         self.steel = st.get("steel", "#e9eef2")
+        self.sword = st.get("sword", "katana")
+        self.style = st
         self.kind = kw["lk"]
         self.t0 = kw["t0"]
         J = f.joints_raw(self.who, self.t0)
@@ -536,6 +538,11 @@ class ChainSim:
 
 def draw_loose(c, ls, t, flat=None):
     from draw import draw_sword
+    if ls.sword == "ninjato":
+        import norse
+
+        def draw_sword(c, P, steel, dark, alpha, broken, kind):   # noqa: F811
+            norse.draw_ninjato(c, P, ls.style, alpha, flat)
     if t < ls.t0:
         return
     P = ls.points(t)

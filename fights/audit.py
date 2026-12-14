@@ -66,8 +66,8 @@ def main():
         print("audit: two-fighter fights only")
         return
     st = {w: f.tracks[w][1] for w in ids}
-    hits = [(t, kw.get("by")) for t, k, kw in f.ev if k in ("hit", "decap", "kill")]
-    clashes = [t for t, k, kw in f.ev if k in ("clash", "lock", "scrape")]
+    hits = [(t, kw.get("by")) for t, k, kw in f.ev if k in ("hit", "decap", "kill", "shieldhit")]
+    clashes = [t for t, k, kw in f.ev if k in ("clash", "lock", "scrape", "shieldhit")]
     # deliberate pass-bys (a dive under the swing, a leap over him)
     passes = [(t, t + kw.get("dur", 0.4)) for t, k, kw in f.ev if k == "pass"]
     bad = {"HANDS": [], "THROUGH": [], "WEAPONS": [], "CLOSE": []}
@@ -79,6 +79,9 @@ def main():
         seen.add(t)
         J = {w: f.joints(w, t) for w in ids}
         if any(p0 <= t <= p1 for p0, p1 in passes):
+            continue
+        # a fighter hidden (in smoke, off the wall top) can't be cut on screen
+        if any(J[w]["p"].get("hidden", 0) > 0.5 for w in ids):
             continue
         for att in ids:
             vic = ids[1] if att == ids[0] else ids[0]

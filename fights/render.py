@@ -484,6 +484,9 @@ class Renderer:
             a = video_time(self.frames, t)
             self.stop_ranges.append((a, a + kw["dur"], whos, m))
         powers.finish(self)
+        if f.scene:
+            import norse
+            norse.prepare(self)
         self.auto_swooshes()
 
     def add_wound(self, vt, who, B, pt, seed, limb=None):
@@ -1093,6 +1096,8 @@ class Renderer:
         c.drawPath(path, stroke(col(color, a), 2))
 
     def dust(self, c, rng, px, dt, v, life=1.0, spread=1.0, color="#b9a17e"):
+        if self.f.theme == "fjord" and color == "#b9a17e":
+            color = "#dfe7ef"      # kicked-up snow
         for i in range(int(8 * v) + 3):
             side = -1 if i % 2 else 1
             spd = rng.uniform(40, 170) * v * spread
@@ -1499,12 +1504,15 @@ class Renderer:
                 c.drawLine(x, y, x + 1.0, y - dl, stroke(col(flat or self.BLOOD, 0.9), 2.2 * S))
 
     def draw_craters(self, c, vt, flat):
+        snow = self.f.theme == "fjord"
+        PIT, SLAB, LINE, CRACK = (("#7e8c99", "#e9eff4", "#8c9cad", "#6b7a88") if snow
+                                  else ("#3b2f25", "#8a7258", "#3b2f25", "#3a3128"))
         for et, x0, size, seed in self.craters:
             if vt < et:
                 continue
             rng = np.random.default_rng(seed + 31)
             u = min(1, (vt - et) / 0.08)
-            w = 150 * size * u
+            w = 150 * size * u * (0.5 if snow else 1.0)
             # broken pit cut into the floor (below the ground line)
             path = skia.Path()
             path.moveTo(x0 - w, 0)
@@ -1515,7 +1523,7 @@ class Renderer:
                 path.lineTo(xx, -depth)
             path.lineTo(x0 + w, 0)
             path.close()
-            c.drawPath(path, fill(col(flat or "#3b2f25", 0.95)))
+            c.drawPath(path, fill(col(flat or PIT, 0.95)))
             # raised slabs tilted up at the rim
             for side in (-1, 1):
                 for j in range(3):
@@ -1528,17 +1536,17 @@ class Renderer:
                     p2.lineTo(cxs + 12 + tilt, h * 0.7)
                     p2.lineTo(cxs + 12, 0)
                     p2.close()
-                    c.drawPath(p2, fill(col(flat or "#8a7258")))
-                    c.drawPath(p2, stroke(col(flat or "#3b2f25"), 2))
+                    c.drawPath(p2, fill(col(flat or SLAB)))
+                    c.drawPath(p2, stroke(col(flat or LINE), 2))
             # long cracks that stay
             rng2 = np.random.default_rng(seed + 32)
             for i in range(12):
                 side = -1 if i % 2 else 1
                 x, pts = x0 + side * w * 0.6, [(x0 + side * w * 0.6, 0)]
                 for j in range(5):
-                    x += side * rng2.uniform(18, 50) * u
+                    x += side * rng2.uniform(18, 50) * u * (0.6 if snow else 1.0)
                     pts.append((x, -rng2.uniform(0, 26) * (j + 1) * 0.35))
-                polyline(c, pts, stroke(col(flat or "#3a3128", 0.85), 2.4))
+                polyline(c, pts, stroke(col(flat or CRACK, 0.85), 2.4))
 
     def draw_hp(self, c, vt):
         if not self.hp:
@@ -1805,6 +1813,9 @@ class Renderer:
         if f.drawn:
             self.weapons_over_sparks(c, t, vt, flat)
         elements.draw_front(self, c, t, flat)
+        if f.scene:
+            import norse
+            norse.draw_front(self, c, t, flat)
         if sg <= 0:
             powers.draw_front(self, c, t, vt, flat)
         c.restore()
