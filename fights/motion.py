@@ -25,7 +25,10 @@ SPRINGS = {
 
 
 class Smoothed:
-    def __init__(self, track, end, impulses=(), springs=None, fluid=False, roots=(), drawn=False):
+    def __init__(self, track, end, impulses=(), springs=None, fluid=False, roots=(), drawn=False,
+                 weight=None):
+        # weight (style): mass, root=(wx, zx, wl, zl), land=squash gain, antic=(k, cap, lead)
+        self.weight = weight or {}
         sp = dict(SPRINGS)
         sp.update(springs or {})
         self.track = track
@@ -33,7 +36,8 @@ class Smoothed:
         self.t0 = -0.5
         ts = self.t0 + np.arange(n) / RATE
         tgt = np.zeros((n, len(ANGLE_KEYS)))
-        antic = _anticipation(track, ts) if drawn else None
+        ak = self.weight.get("antic")
+        antic = (_anticipation(track, ts, *ak) if ak else _anticipation(track, ts)) if drawn else None
         breath = np.zeros(n)
         ph = (len(track.keys) % 7) * 0.9
         for i, t in enumerate(ts):
@@ -117,6 +121,9 @@ class Smoothed:
                 kq[j] -= dq
         x, vx, l, vl, q, vq = xs[0], 0.0, lift[0], 0.0, 0.0, 0.0
         wx, zx, wl, zl, wq, zq = 44.0, 0.74, 40.0, 0.80, 34.0, 0.32
+        if self.weight.get("root"):
+            wx, zx, wl, zl = self.weight["root"]
+        land = self.weight.get("land", 1.0)
         for i in range(n):
             vx += kx[i]
             vq += kq[i]
@@ -129,7 +136,7 @@ class Smoothed:
             l += vl * dt
             # landing: coming down fast through the ground line squashes the body
             if l_prev >= 4 > l and vl < -250:
-                vq -= min(5.0, -vl / 220.0)
+                vq -= min(5.0 * land, land * -vl / 220.0)
             # target: keyed squash + stretch along fast travel
             spd = math.hypot(vx, vl)
             tq = sqk[i] + min(0.16, max(0.0, (spd - 500) / 9000))

@@ -45,7 +45,8 @@ def main():
             J = r.f.joints(d.get("who", r.f.ids[0]), r.frames[fi])
             pt = J["neck"]
         cx, z = r.cams[fi]
-        sx, sy = W / 2 + (pt[0] - cx) * z, r.gy - pt[1] * z
+        ly = r.lifts[fi] if getattr(r, "lifts", None) else 0.0
+        sx, sy = W / 2 + (pt[0] - cx) * z, r.gy + ly * z - pt[1] * z
         contacts.append((fi, k, sx, sy))
     contacts.sort()
     offs = list(range(-a.before, a.after + 1, a.step))

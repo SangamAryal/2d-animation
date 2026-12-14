@@ -1131,9 +1131,9 @@ def _snow_particles(kw, rng):
             vx = d * rng.uniform(380, 820)
             vy = rng.uniform(60, 300)
         else:
-            vx = rng.uniform(-320, 320)
+            vx = rng.uniform(-320, 320) * kw.get("spread", 1.0)
             vy = rng.uniform(150, 560) * up
-        out.append((vx, vy, rng.uniform(3, 8), rng.uniform(0, 0.06)))
+        out.append((vx, vy, rng.uniform(3, 8) * kw.get("size", 1.0), rng.uniform(0, 0.06)))
     return out
 
 
@@ -1146,8 +1146,21 @@ def prepare_village(R):
         rng = np.random.default_rng(int(t * 1000) % 9973 + 17)
         if k == "snowburst":
             R.snowfx.append((t, dict(kw), _snow_particles(kw, rng)))
-            R.cues.append((vt, "thud", dict(v=kw.get("v", 0.8) * 0.8)))
-            R.cues.append((vt, "skid", dict(v=kw.get("v", 0.8))))
+            if not kw.get("quiet"):
+                R.cues.append((vt, "thud", dict(v=kw.get("v", 0.8) * 0.8)))
+                R.cues.append((vt, "skid", dict(v=kw.get("v", 0.8))))
+        elif k == "step" and f.scene.get("step_snow") and kw.get("who") in f.ids:
+            # heavy feet kick up a little snow where they land (no extra sound)
+            st = f.tracks[kw["who"]][1]
+            m_ = st.get("weight", {}).get("mass", 1.0)
+            J = f.joints(kw["who"], t)
+            ft = min((J["ftf"], J["ftb"]), key=lambda q: q[1])
+            if ft[1] < 12:
+                k2 = dict(x=ft[0], y=4, n=int(4 + 4 * m_), v=0.1 * m_, up=0.22 * m_, spread=0.35, size=0.45)
+                R.snowfx.append((t, k2, _snow_particles(k2, rng)))
+        elif k == "ground" and f.scene.get("step_snow") and kw.get("x") is not None:
+            k2 = dict(x=kw["x"], y=4, n=10, v=0.25, up=0.45, spread=0.6, size=0.6)     # landings throw snow
+            R.snowfx.append((t, k2, _snow_particles(k2, rng)))
         elif k == "snowkick":
             J = f.joints(kw["by"], t)
             d = 1 if J["facing"] > 0 else -1
@@ -1214,7 +1227,8 @@ def draw_front_village(R, c, t, flat):
         if s < 0.7:
             pf = fill(col("#ffffff", 0.45 * (1 - s / 0.7)))
             pf.setMaskFilter(_BLUR)
-            c.drawCircle(x0 + kw.get("dir", 0) * 60 * s, y0 + 20 + 60 * s, 40 + 120 * s, pf)
+            sz = kw.get("size", 1.0)
+            c.drawCircle(x0 + kw.get("dir", 0) * 60 * s, y0 + (20 + 60 * s) * sz, (40 + 120 * s) * sz, pf)
     # snow plastered on a blinded face
     for b0, b1, who in getattr(R, "blind", []):
         if not (b0 <= t < b1) or flat:

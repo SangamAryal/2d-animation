@@ -25,7 +25,7 @@ from draw import scythe_points  # noqa: E402
 
 FPS = 60
 FONT_DIR = "/usr/share/fonts/opentype/inter/"
-FIGHTS = {"fjord": "choreo_fjord", "fjord2": "choreo_fjord2", "fjordlook": "choreo_fjord_look", "arena": "choreo_arena", "arenalook": "choreo_arena_look", "cliff": "choreo_cliff", "ambush": "choreo_ambush", "spear": "choreo_spear", "patience": "choreo", "power": "choreo_power", "fire": "choreo_fire", "time": "choreo_time", "knight": "choreo_knight", "knightwin": "choreo_knight_win", "scythe": "choreo_scythe", "chain": "choreo_chain", "chain2": "choreo_chain2"}
+FIGHTS = {"fjord": "choreo_fjord", "fjord2": "choreo_fjord2", "fjord3": "choreo_fjord3", "fjordlook": "choreo_fjord_look", "arena": "choreo_arena", "arenalook": "choreo_arena_look", "cliff": "choreo_cliff", "ambush": "choreo_ambush", "spear": "choreo_spear", "patience": "choreo", "power": "choreo_power", "fire": "choreo_fire", "time": "choreo_time", "knight": "choreo_knight", "knightwin": "choreo_knight_win", "scythe": "choreo_scythe", "chain": "choreo_chain", "chain2": "choreo_chain2"}
 
 
 def typeface(weight="ExtraBold"):
@@ -154,6 +154,8 @@ class Fight:
         self.fluid = d.get("fluid", False)
         # contact solver keeps clash points clear of the hands (blade on blade)
         self.clear_hands = d.get("clear_hands", 0)
+        self.cam_pad = d.get("cam_pad")         # base framing margin (smaller = tighter)
+        self.title_out = d.get("title_out", False)   # fade the header title after FIGHT!
         self.feet = {}
         self.tracks = {i: (tr, st) for i, tr, st in self.fighters}
         self.ids = [i for i, _, _ in self.fighters]
@@ -192,11 +194,12 @@ class Fight:
                     on = kw.get("on") or kw.get("who") or self.other(kw["by"])
                     if k == "dmg" and kw.get("amt", 0) >= 100:
                         continue
-                    roots[on].append((t, -self.tracks[on][0].facing(t) * 900 * v, 1.6 * v))
+                    m_ = self.tracks[on][1].get("weight", {}).get("mass", 1.0)
+                    roots[on].append((t, -self.tracks[on][0].facing(t) * 900 * v / m_, 1.6 * v / m_ ** 0.5))
             for i, tr, st in self.fighters:
                 self.smooth[i] = motion.Smoothed(tr, self.end, imp[i], st.get("springs"),
                                                  fluid=self.fluid, roots=roots[i],
-                                                 drawn=self.drawn)
+                                                 drawn=self.drawn, weight=st.get("weight"))
         self.corr, self._anch = {}, {}
         if self.drawn:
             import contact
@@ -569,7 +572,12 @@ class Renderer:
     def prepare_camera(self):
         f = self.f
         cams = []
+        self.lifts = []      # camera crane (world units): >0 looks up, the ground slides down
+        self.rolls = []      # dutch angle (degrees) from cam events
         cx = z = None
+        ly = 0.0
+        pad = getattr(f, "cam_pad", None) or 190
+        cut_done = set()
         for i, t in enumerate(self.frames):
             vt = i / FPS
             ids_ = f.ids
@@ -589,16 +597,28 @@ class Renderer:
             else:
                 mid, dist = (min(xs) + max(xs)) / 2, max(xs) - min(xs)
             zk, slow_k = 1.0, 0.05
-            for a, b, kw in self.camev:          # dramatic framing windows
+            tly, roll, snap = 0.0, 0.0, False
+            for n_, (a, b, kw) in enumerate(self.camev):   # dramatic framing windows
                 if a <= vt < b:
-                    u = min(1, (vt - a) / kw.get("ease", 0.4), (b - vt) / kw.get("ease", 0.4))
+                    e0 = kw.get("ease", 0.4)
+                    e1 = kw.get("ease_out", e0)
+                    u = min(1, (vt - a) / e0, (b - vt) / e1)
                     u = u * u * (3 - 2 * u)
                     zk *= 1 + (kw.get("zoom", 1.3) - 1) * u
                     if kw.get("who"):
                         Jw = f.joints(kw["who"], t)
                         wx = Jw["hip"][0] + kw.get("dx", 0) * Jw["facing"]
                         mid += (wx - mid) * u * kw.get("pull", 0.6)
+                        if kw.get("track_y"):    # crane up with a jumper
+                            tly += max(0.0, Jw["hip"][1] - 110) * kw["track_y"] * u
+                    elif kw.get("x") is not None:
+                        mid += (kw["x"] - mid) * u * kw.get("pull", 0.6)
+                    tly += kw.get("lift", 0) * u
+                    roll += kw.get("roll", 0) * u
                     slow_k = kw.get("rate", 0.05)
+                    if kw.get("cut") and n_ not in cut_done:   # hard cut: no glide in
+                        cut_done.add(n_)
+                        snap = True
             for a, b, kw in self.freezes:        # freeze-frame: slow push in
                 if a <= vt < b:
                     u = (vt - a) / (b - a)
@@ -609,7 +629,7 @@ class Renderer:
             if self.wide:
                 tz = min(self.W / (dist + 700), 2.8 * self.s)
             elif f.springy:
-                tz = min(self.W / (dist + 190), 2.9 * self.s)
+                tz = min(self.W / (dist + pad), 2.9 * self.s)
             else:
                 tz = min(self.W / (dist + 260), 3.2 * self.s)
             for s0, s1 in self.slows:
@@ -621,20 +641,28 @@ class Renderer:
                 cx, z = mid, tz
             cx += (mid - cx) * 0.10
             z += (tz - z) * (0.10 if tz < z else slow_k)
+            ly += (tly - ly) * 0.12
+            if snap:
+                cx, z, ly = mid, tz, tly
             if self.iai_vt is not None and 0 <= vt - self.iai_vt < 0.2:
                 cx, z = mid, tz
             cams.append((cx, z))
+            self.lifts.append(ly)
+            self.rolls.append(roll)
         self.cams = cams
 
     def tilt(self, vt):
         if not self.f.springy or self.frozen(vt):
             return 0.0
         a = 0.0
+        rl = getattr(self, "rolls", None)
+        if rl:
+            a += rl[min(len(rl) - 1, max(0, int(round(vt * FPS))))]
         for et, k, d in self.fx:
             dt = vt - et
             if 0 <= dt < 1.2 and (d.get("big") or k == "slam"):
                 a += 2.2 * d.get("v", 1.0) * math.exp(-dt * 4.5) * math.cos(dt * 18 + d.get("seed", 0))
-        return max(-3.0, min(3.0, a))
+        return max(-9.0, min(9.0, a))
 
     def radial(self, c, pt, flat, i):
         """Anime impact frame: speed lines bursting out of the hit point."""
@@ -1648,7 +1676,17 @@ class Renderer:
             c.drawOval(skia.Rect(J["hip"][0] - 34 * S, -5, J["hip"][0] + 34 * S, 5),
                        fill(col("#3a2e22", sa)))
         self.ghosts(c, who, t, style, flat or style.get("ghost", "#888888"))
-        tails = self.tails(who, t) if (style.get("band") or style.get("locks")) else None
+        tails = None
+        if style.get("cloth"):     # simulated cloth and hair (cloth.py)
+            import cloth
+            if getattr(self, "cloth", None) is None:
+                self.cloth = cloth.ClothSet(self)
+            import bisect
+            fi = bisect.bisect_right(self.frames, t) - 1
+            cloth.draw_back(self, c, who, fi, J, style, flat)
+            tails = cloth.hood_tails(self, who, fi)
+        if tails is None and (style.get("band") or style.get("locks")):
+            tails = self.tails(who, t)
         draw_fighter(c, J, style, flat=flat, tails=tails)
         if not flat:
             self.draw_wounds(c, who, J, vt, flat)
@@ -1660,6 +1698,7 @@ class Renderer:
         t = self.frames[i]
         vt = i / FPS
         self._vt = vt
+        self._fi = i
         real_vt = vt
         fr = self.frozen(vt)
         if fr:
@@ -1667,6 +1706,8 @@ class Renderer:
         cx, z = self.cams[i]
         shx, shy, punch = self.shake_punch(vt)
         z *= 1 + punch
+        lift = self.lifts[i] if getattr(self, "lifts", None) else 0.0
+        shy += lift * z
         W, H = self.W, self.H
 
         mode = "normal"
@@ -1718,6 +1759,13 @@ class Renderer:
             c.clear(col("#3a050b" if self.red_impact else "#0d0b10"))
         elif mode == "bw":
             c.clear(col("#f4f1ea"))
+        elif lift:
+            # crane: the backdrop moves less than the ground (parallax)
+            c.clear(col("#5d7590" if f.theme == "fjord" else "#9cc6e4"))
+            c.save()
+            c.translate(0, lift * z * 0.3)
+            self.background(c, cx, z, dark)
+            c.restore()
         else:
             self.background(c, cx, z, dark)
 
@@ -1774,7 +1822,15 @@ class Renderer:
             self.ghosts(c, who, t, style, flat or style.get("ghost", "#888888"))
             self.smear(c, who, i, t, style, flat)
             J = f.joints(who, t)
-            tails = self.tails(who, t) if (style.get("band") or style.get("locks")) else None
+            tails = None
+            if style.get("cloth"):     # simulated cloth and hair (cloth.py)
+                import cloth
+                if getattr(self, "cloth", None) is None:
+                    self.cloth = cloth.ClothSet(self)
+                cloth.draw_back(self, c, who, i, J, style, flat)
+                tails = cloth.hood_tails(self, who, i)
+            if tails is None and (style.get("band") or style.get("locks")):
+                tails = self.tails(who, t)
             self.tassel(c, who, t, flat)
             if style.get("cloak"):
                 import ancient
@@ -1875,6 +1931,10 @@ class Renderer:
         top = (0.16 if not self.wide else 0.13) * H
         (left, lc), (right, rc) = self.f.title
         a = min(1, vt / 0.5)
+        if getattr(self.f, "title_out", False) and self.banners:
+            # the title leaves once the fight starts (clean frame for the action)
+            bt = self.banners[0][0]
+            a *= max(0.0, 1 - (vt - bt - 0.15) / 0.5)
         fb = self.font_mid if self.wide else self.font_big
         gap = fb.measureText(" vs ")
         wl, wr = fb.measureText(left), fb.measureText(right)
